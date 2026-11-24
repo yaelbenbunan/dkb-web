@@ -90,7 +90,7 @@ export function Tablero({
   leads: TarjetaLead[];
   ahora: Ahora;
   filtrosLista: { mias: boolean; atrasados: boolean; q: string };
-  /** Solo admin: añade «Eliminar lead…» al menú «⋯». */
+  /** Solo el equipo (admin y comercial): añade «Eliminar lead…» al menú «⋯». */
   puedeEliminar?: boolean;
 }) {
   // Mientras la acción está en marcha se enseña la fase nueva; al terminar manda

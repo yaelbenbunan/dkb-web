@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { puedeEliminarLeads } from "@/lib/ventas/rutas";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
 import { listLeads, listUltimasNotas, listUsuarias } from "@/lib/ventas/db";
 import { TIPO_NEGOCIO_LABELS } from "@/lib/ventas/dominio";
@@ -107,7 +108,7 @@ export default async function TableroPage({
           ocultos={{ mias: mias ? "1" : undefined, atrasados: atrasados ? "1" : undefined, q: q || undefined }}
         />
 
-        <Tablero slug={slug} leads={leads} ahora={ahora} filtrosLista={{ mias, atrasados, q }} puedeEliminar={usuaria.rol === "admin"} />
+        <Tablero slug={slug} leads={leads} ahora={ahora} filtrosLista={{ mias, atrasados, q }} puedeEliminar={puedeEliminarLeads(usuaria)} />
       </div>
     </div>
   );

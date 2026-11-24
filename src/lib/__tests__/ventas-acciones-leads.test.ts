@@ -246,13 +246,21 @@ describe("eliminarLeadAction", () => {
   const ADMIN = { id: "a1", rol: "admin", activa: true };
   const confirmacion = (texto: string) => fd({ confirmacion: texto });
 
-  test("solo admin: una comercial o una clienta no borran", async () => {
+  test("el equipo borra: una clienta o una agente no", async () => {
     m.getLead.mockResolvedValue({ ...LEAD, negocio: "Bar Paco" });
-    for (const rol of ["comercial", "cliente"]) {
+    for (const rol of ["cliente", "agente"]) {
       m.accesoMarcaAccion.mockResolvedValue({ ok: true, usuaria: { id: "u1", rol, activa: true }, marca: MARCA });
-      expect(await eliminarLeadAction("hydrup", "l1", null, confirmacion("Bar Paco"))).toEqual({ ok: false, error: "Solo un admin puede eliminar leads." });
+      expect(await eliminarLeadAction("hydrup", "l1", null, confirmacion("Bar Paco"))).toEqual({ ok: false, error: "Solo el equipo de Dinkbit puede eliminar leads." });
     }
     expect(m.eliminarLeads).not.toHaveBeenCalled();
+  });
+
+  test("una comercial también borra", async () => {
+    m.accesoMarcaAccion.mockResolvedValue({ ok: true, usuaria: { id: "u1", rol: "comercial", activa: true }, marca: MARCA });
+    m.getLead.mockResolvedValue({ ...LEAD, negocio: "Bar Paco" });
+    m.eliminarLeads.mockResolvedValue({ ok: true, borrados: 1 });
+    await expect(eliminarLeadAction("hydrup", "l1", null, confirmacion("Bar Paco"))).rejects.toThrow("NEXT_REDIRECT:/panel/hydrup/leads");
+    expect(m.eliminarLeads).toHaveBeenCalledWith("m1", ["l1"]);
   });
 
   test("lead de otra marca: no encontrado", async () => {
@@ -288,12 +296,20 @@ describe("eliminarLeadAction", () => {
 describe("eliminarLeadTableroAction", () => {
   const ADMIN = { id: "a1", rol: "admin", activa: true };
 
-  test("solo admin: una comercial o una clienta no borran", async () => {
-    for (const rol of ["comercial", "cliente"]) {
+  test("el equipo borra: una clienta o una agente no", async () => {
+    for (const rol of ["cliente", "agente"]) {
       m.accesoMarcaAccion.mockResolvedValue({ ok: true, usuaria: { id: "u1", rol, activa: true }, marca: MARCA });
-      expect(await eliminarLeadTableroAction("hydrup", "l1")).toEqual({ ok: false, error: "Solo un admin puede eliminar leads." });
+      expect(await eliminarLeadTableroAction("hydrup", "l1")).toEqual({ ok: false, error: "Solo el equipo de Dinkbit puede eliminar leads." });
     }
     expect(m.eliminarLeads).not.toHaveBeenCalled();
+  });
+
+  test("una comercial también borra desde el tablero", async () => {
+    m.accesoMarcaAccion.mockResolvedValue({ ok: true, usuaria: { id: "u1", rol: "comercial", activa: true }, marca: MARCA });
+    m.getLead.mockResolvedValue(LEAD);
+    m.eliminarLeads.mockResolvedValue({ ok: true, borrados: 1 });
+    expect(await eliminarLeadTableroAction("hydrup", "l1")).toEqual({ ok: true });
+    expect(m.eliminarLeads).toHaveBeenCalledWith("m1", ["l1"]);
   });
 
   test("comprueba el acceso a la sección del tablero", async () => {

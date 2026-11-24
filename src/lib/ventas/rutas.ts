@@ -39,6 +39,12 @@ export function evaluarAcceso(usuaria: { rol: string; activa: boolean } | null, 
   return "ok";
 }
 
+/** Quién puede eliminar leads (definitivo): el equipo de Dinkbit, admin y
+ *  comercial. Las comerciales son las que gestionan los leads (2026-11-24). */
+export function puedeEliminarLeads(usuaria: { rol: string; activa: boolean }): boolean {
+  return usuaria.activa && (usuaria.rol === "admin" || usuaria.rol === "comercial");
+}
+
 /** A quién se le puede asignar un lead o una tarea de una marca. Una clienta solo
  *  de la suya: si no, vería (y podría asignarse) nombres de otras marcas. */
 export function esAsignableEnMarca(usuaria: { rol: string; activa: boolean; marca_id: string | null }, marcaId: string): boolean {

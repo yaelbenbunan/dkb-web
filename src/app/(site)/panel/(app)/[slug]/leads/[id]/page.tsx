@@ -5,7 +5,7 @@ import { getLead, listActividadLead, listUsuarias } from "@/lib/ventas/db";
 import { ORIGEN_LABELS } from "@/lib/ventas/dominio";
 import { describirActividad } from "@/lib/ventas/historial";
 import { formatoFechaHora, formatoSeguimiento } from "@/lib/ventas/metricas";
-import { esAsignableEnMarca } from "@/lib/ventas/rutas";
+import { esAsignableEnMarca, puedeEliminarLeads } from "@/lib/ventas/rutas";
 import { FaseEtiqueta } from "../../../../_componentes/FaseEtiqueta";
 import { MarcaCabecera } from "../../../../_componentes/MarcaCabecera";
 import { tarjeta, titulo } from "../../../../_componentes/estilos";
@@ -49,7 +49,7 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
           </section>
           <DatosLead slug={slug} lead={lead} />
           <OrigenLead slug={slug} lead={lead} />
-          {usuaria.rol === "admin" && <EliminarLead slug={slug} leadId={lead.id} negocio={lead.negocio} />}
+          {puedeEliminarLeads(usuaria) && <EliminarLead slug={slug} leadId={lead.id} negocio={lead.negocio} />}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>

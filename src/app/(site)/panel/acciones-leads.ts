@@ -6,7 +6,7 @@ import { accesoMarcaAccion } from "@/lib/ventas/auth";
 import { actualizarDatosLead, actualizarExtrasLead, asignarLead, eliminarLeads, getLead, getUsuaria, actualizarLeadWeb } from "@/lib/ventas/db";
 import { esFase, flujoDeMarca, type Fase } from "@/lib/ventas/dominio";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
-import { esAsignableEnMarca, type SeccionMarca } from "@/lib/ventas/rutas";
+import { esAsignableEnMarca, puedeEliminarLeads, type SeccionMarca } from "@/lib/ventas/rutas";
 import {
   anadirNota,
   cambiarFaseManual,
@@ -172,11 +172,11 @@ export async function moverLeadAction(slug: string, leadId: string, fase: string
   return { ok: true };
 }
 
-/** Ficha → «Eliminar lead». Definitivo y solo de admin. */
+/** Ficha → «Eliminar lead». Definitivo; solo el equipo (admin y comercial). */
 export async function eliminarLeadAction(slug: string, leadId: string, _prev: ResultadoAccion | null, fd: FormData): Promise<ResultadoAccion> {
   const acceso = await accesoALead(slug, leadId);
   if (!acceso.ok) return acceso;
-  if (acceso.usuaria.rol !== "admin") return { ok: false, error: "Solo un admin puede eliminar leads." };
+  if (!puedeEliminarLeads(acceso.usuaria)) return { ok: false, error: "Solo el equipo de Dinkbit puede eliminar leads." };
   const escrito = String(fd.get("confirmacion") ?? "").trim().toLowerCase();
   if (escrito !== acceso.lead.negocio.trim().toLowerCase()) {
     return { ok: false, error: "Escribe el nombre del negocio tal cual para confirmar." };
@@ -193,7 +193,7 @@ export async function eliminarLeadAction(slug: string, leadId: string, _prev: Re
 export async function eliminarLeadTableroAction(slug: string, leadId: string): Promise<ResultadoAccion> {
   const acceso = await accesoALead(slug, leadId, "tablero");
   if (!acceso.ok) return acceso;
-  if (acceso.usuaria.rol !== "admin") return { ok: false, error: "Solo un admin puede eliminar leads." };
+  if (!puedeEliminarLeads(acceso.usuaria)) return { ok: false, error: "Solo el equipo de Dinkbit puede eliminar leads." };
   const res = await eliminarLeads(acceso.marca.id, [leadId]);
   if (!res.ok) return res;
   if (res.borrados === 0) return NO_ENCONTRADO;
