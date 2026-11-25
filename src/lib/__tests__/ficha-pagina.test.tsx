@@ -1,0 +1,156 @@
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  requireAccesoMarca: vi.fn(),
+  requireUsuaria: vi.fn(),
+  getMarcaPorSlug: vi.fn(),
+  listLeadsClienteSinFicha: vi.fn(),
+  getLead: vi.fn(),
+  listActividadLead: vi.fn(),
+  getUsuaria: vi.fn(),
+  setNotasFicha: vi.fn(),
+  getMarcaPorId: vi.fn(),
+  getConversacionPorLead: vi.fn(),
+  getAltaPorMarca: vi.fn(),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
+vi.mock("@/lib/ventas/auth", () => ({ requireAccesoMarca: m.requireAccesoMarca, requireUsuaria: m.requireUsuaria }));
+vi.mock("@/lib/ventas/db", () => ({
+  getMarcaPorSlug: m.getMarcaPorSlug,
+  listLeadsClienteSinFicha: m.listLeadsClienteSinFicha,
+  getLead: m.getLead,
+  listActividadLead: m.listActividadLead,
+  getUsuaria: m.getUsuaria,
+  setNotasFicha: m.setNotasFicha,
+  getMarcaPorId: m.getMarcaPorId,
+  SQL_FICHAS: "docs/sql/fichas.sql",
+  SQL_FICHAS_AUTO: "docs/sql/2026-11-24-fichas-automaticas.sql",
+  unirMarcaALead: vi.fn(),
+}));
+vi.mock("@/lib/whatsapp/db", () => ({ getConversacionPorLead: m.getConversacionPorLead }));
+vi.mock("@/lib/altas/db", () => ({ getAltaPorMarca: m.getAltaPorMarca, firmarDescargas: vi.fn(async () => new Map()), listAltas: vi.fn(async () => ({ estado: "ok", altas: [] })) }));
+vi.mock("@/lib/ventas/fichas", () => ({ asegurarFichaDeLead: vi.fn() }));
+vi.mock("@/app/(site)/panel/_componentes/MarcaCabecera", () => ({ MarcaCabecera: () => null }));
+vi.mock("@/app/(site)/panel/_componentes/DatosAlta", () => ({ DatosAlta: () => null }));
+vi.mock("@/app/(site)/panel/acciones-altas", () => ({ vincularAltaAction: vi.fn() }));
+vi.mock("@/app/(site)/panel/acciones-marcas", () => ({ guardarServiciosAction: vi.fn() }));
+
+import FichaPage from "@/app/(site)/panel/(app)/[slug]/ficha/page";
+import { guardarNotasFichaAction } from "@/app/(site)/panel/acciones-fichas";
+
+const usuaria = { id: "u1", nombre: "Yael", rol: "admin" };
+const marcaBase = { id: "m1", slug: "nubosoft", nombre: "Nubosoft", servicios: [] };
+const lead = {
+  id: "l1",
+  marca_id: "d1",
+  negocio: "Nubosoft SL",
+  contacto: "Ana Pérez",
+  telefono: "600111222",
+  email: "ana@nubo.es",
+  ciudad: "Sevilla",
+  cif: "B12345678",
+  web: "https://nubo.es",
+  origen: "anuncio",
+  origen_detalle: null,
+  asignada_a: "u2",
+  fase: "cliente",
+};
+const actividad = (n: number) => ({ id: `a${n}`, lead_id: "l1", marca_id: "d1", usuaria_id: "u2", tipo: "nota", resultado: null, nota: `Nota número ${n}`, datos: {}, created_at: "2026-11-1" + (n % 9) + "T10:00:00Z" });
+
+async function pintar() {
+  render(await FichaPage({ params: Promise.resolve({ slug: "nubosoft" }) }));
+}
+
+beforeEach(() => {
+  Object.values(m).forEach((f) => f.mockReset());
+  m.requireAccesoMarca.mockResolvedValue({ usuaria, marca: { ...marcaBase, lead_origen_id: "l1", notas_ficha: null } });
+  m.getAltaPorMarca.mockResolvedValue(null);
+  m.getMarcaPorSlug.mockResolvedValue({ id: "d1", slug: "dinkbit" });
+  m.listLeadsClienteSinFicha.mockResolvedValue([]);
+  m.getLead.mockResolvedValue(lead);
+  m.listActividadLead.mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map(actividad));
+  m.getUsuaria.mockImplementation(async (id: string) => ({ id, nombre: id === "u2" ? "Paula" : "Yael" }));
+  m.getConversacionPorLead.mockResolvedValue(null);
+});
+
+describe("ficha: bloque «Del lead»", () => {
+  test("con lead_origen_id pinta lo que sabíamos, quién lo llevaba y las 5 últimas actividades", async () => {
+    await pintar();
+    const bloque = screen.getByRole("region", { name: "Del lead" });
+    for (const t of ["Nubosoft SL", "Ana Pérez", "600111222", "ana@nubo.es", "Sevilla", "B12345678", "https://nubo.es", "Anuncio"]) {
+      expect(within(bloque).getByText(new RegExp(t))).toBeInTheDocument();
+    }
+    expect(within(bloque).getByText("Lo llevaba").nextElementSibling).toHaveTextContent("Paula");
+    expect(within(bloque).getAllByText(/Nota número/)).toHaveLength(5);
+    expect(within(bloque).getByRole("link", { name: /Ver todo/ })).toHaveAttribute("href", "/panel/dinkbit/leads/l1");
+  });
+
+  test("enlaza a la conversación de WhatsApp si la hay", async () => {
+    m.getConversacionPorLead.mockResolvedValue({ id: "c9" });
+    await pintar();
+    expect(screen.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", "/panel/dinkbit/conversaciones?c=c9");
+  });
+
+  test("sin lead_origen_id y con leads sin ficha: ofrece «Unir al lead»", async () => {
+    m.requireAccesoMarca.mockResolvedValue({ usuaria, marca: { ...marcaBase, lead_origen_id: null } });
+    m.listLeadsClienteSinFicha.mockResolvedValue([{ id: "l3", negocio: "Otro SL" }]);
+    await pintar();
+    expect(screen.queryByRole("region", { name: "Del lead" })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Unir al lead/).length).toBeGreaterThan(0);
+  });
+
+  test("marca sin la columna: no rompe, no enseña el bloque y avisa del SQL en las notas", async () => {
+    m.requireAccesoMarca.mockResolvedValue({ usuaria, marca: marcaBase });
+    await pintar();
+    expect(screen.queryByRole("region", { name: "Del lead" })).not.toBeInTheDocument();
+    expect(screen.getByText(/docs\/sql\/2026-11-24-fichas-automaticas\.sql/)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Notas de la ficha" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ficha: notas", () => {
+  test("enseña el editor con el texto y quién lo editó, con dd/mm", async () => {
+    m.requireAccesoMarca.mockResolvedValue({
+      usuaria,
+      marca: { ...marcaBase, lead_origen_id: null, notas_ficha: "Quiere logo nuevo", notas_ficha_editadas_por: "u1", notas_ficha_editadas_en: "2026-11-24T10:00:00Z" },
+    });
+    await pintar();
+    expect(screen.getByRole("textbox", { name: "Notas de la ficha" })).toHaveValue("Quiere logo nuevo");
+    expect(screen.getByText("Editado por Yael el 24/11")).toBeInTheDocument();
+  });
+});
+
+describe("guardarNotasFichaAction", () => {
+  const fd = (n: string) => {
+    const f = new FormData();
+    f.set("notas", n);
+    return f;
+  };
+  beforeEach(() => {
+    m.requireUsuaria.mockResolvedValue(usuaria);
+    m.getMarcaPorId.mockResolvedValue(marcaBase);
+    m.setNotasFicha.mockResolvedValue({ ok: true });
+  });
+
+  test("más de 20 000 caracteres: error y no guarda", async () => {
+    const r = await guardarNotasFichaAction("m1", null, fd("a".repeat(20001)));
+    expect(r.ok).toBe(false);
+    expect(m.setNotasFicha).not.toHaveBeenCalled();
+  });
+
+  test("guarda con la usuaria del equipo", async () => {
+    const r = await guardarNotasFichaAction("m1", null, fd("hola"));
+    expect(r.ok).toBe(true);
+    expect(m.requireUsuaria).toHaveBeenCalledWith("equipo");
+    expect(m.setNotasFicha).toHaveBeenCalledWith("m1", "hola", "u1");
+  });
+
+  test("rol cliente: no guarda", async () => {
+    m.requireUsuaria.mockResolvedValue({ ...usuaria, rol: "cliente" });
+    const r = await guardarNotasFichaAction("m1", null, fd("hola"));
+    expect(r.ok).toBe(false);
+    expect(m.setNotasFicha).not.toHaveBeenCalled();
+  });
+});

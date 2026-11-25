@@ -113,6 +113,13 @@ export async function getConversacion(marcaId: string, waId: string): Promise<Co
   return r.data as Conversacion | null;
 }
 
+/** La conversación de WhatsApp de un lead, si la hay (la más reciente). */
+export async function getConversacionPorLead(leadId: string): Promise<Conversacion | null> {
+  const r = await db().from("ventas_conversaciones").select("*").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (r.error) throw new Error(`[whatsapp/db] getConversacionPorLead: ${r.error.message}`);
+  return r.data as Conversacion | null;
+}
+
 /** Búsqueda puntual por id: para acciones que ya conocen la conversación
  *  (p.ej. responder desde la bandeja) y solo necesitan releer su fila para
  *  comprobar propiedad y ventana, sin traerse las hasta 500 de la marca. */

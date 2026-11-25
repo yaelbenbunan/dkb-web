@@ -1,13 +1,19 @@
 import Link from "next/link";
 import { firmarDescargas, getAltaPorMarca, listAltas } from "@/lib/altas/db";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
-import { getMarcaPorSlug, listLeadsClienteSinFicha, SQL_FICHAS } from "@/lib/ventas/db";
+import { getLead, getMarcaPorSlug, getUsuaria, listActividadLead, listLeadsClienteSinFicha, SQL_FICHAS, SQL_FICHAS_AUTO } from "@/lib/ventas/db";
+import { getConversacionPorLead } from "@/lib/whatsapp/db";
 import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
 import { nombreServicio, SERVICIOS } from "@/lib/ventas/proyectos";
 import { DatosAlta } from "../../../_componentes/DatosAlta";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
 import { tarjeta, titulo } from "../../../_componentes/estilos";
+import { DelLead } from "./DelLead";
+import { NotasFicha } from "./NotasFicha";
 import { ServiciosForm, UnirAlLead, VincularAlta } from "./FormularioFicha";
+
+/** «24/11», en hora de Madrid. */
+const diaMes = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit" }).format(new Date(iso));
 
 const aviso = { margin: 0, fontSize: 14, color: "#92400e", background: "#fef3c7", borderRadius: 8, padding: "10px 12px" } as const;
 
@@ -31,6 +37,21 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
   const sinLead = "lead_origen_id" in marca && !marca.lead_origen_id && marca.slug !== MARCA_DINKBIT_SLUG;
   const dinkbit = sinLead ? await getMarcaPorSlug(MARCA_DINKBIT_SLUG) : null;
   const leadsLibres = dinkbit ? await listLeadsClienteSinFicha(dinkbit.id) : [];
+  // Del lead: solo si hay unión. Un fallo al leerlo no tumba la ficha.
+  const leadOrigen = marca.lead_origen_id ? await getLead(marca.lead_origen_id).catch(() => null) : null;
+  const delLead = leadOrigen
+    ? await Promise.all([
+        listActividadLead(leadOrigen.id).catch(() => []),
+        leadOrigen.asignada_a ? getUsuaria(leadOrigen.asignada_a).catch(() => null) : null,
+        getConversacionPorLead(leadOrigen.id).catch(() => null),
+      ])
+    : null;
+  const actividades = (delLead?.[0] ?? []).slice(0, 5);
+  const llevadoPor = delLead?.[1]?.nombre ?? null;
+  const nombres: Record<string, string> = llevadoPor && leadOrigen?.asignada_a ? { [leadOrigen.asignada_a]: llevadoPor } : {};
+  // Notas: sin la columna (migración sin ejecutar) no hay editor, solo el aviso.
+  const conNotas = "notas_ficha" in marca;
+  const editor = marca.notas_ficha_editadas_por ? await getUsuaria(marca.notas_ficha_editadas_por).catch(() => null) : null;
   const conMigracion = Array.isArray(marca.servicios);
   const servicios = conMigracion ? (marca.servicios as string[]) : [];
 
@@ -38,6 +59,8 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
     <div>
       <MarcaCabecera marca={marca} activa="ficha" rol={usuaria.rol} />
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {leadOrigen && <DelLead lead={leadOrigen} llevadoPor={llevadoPor} actividades={actividades} nombres={nombres} conversacionId={delLead?.[2]?.id ?? null} />}
+
         <section style={{ ...tarjeta, display: "flex", flexDirection: "column", gap: 12 }}>
           <h2 style={{ ...titulo, margin: 0 }}>Servicios contratados</h2>
           {conMigracion ? (
@@ -90,6 +113,22 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
             {sinFicha.length > 0 && <VincularAlta marcaId={marca.id} cliente={marca.nombre} altas={sinFicha.map((a) => ({ id: a.id, cliente: a.cliente }))} />}
           </section>
         )}
+
+        <section style={{ ...tarjeta, display: "flex", flexDirection: "column", gap: 10 }}>
+          <h2 style={{ ...titulo, margin: 0 }}>Notas de la ficha</h2>
+          {conNotas ? (
+            <>
+              <NotasFicha marcaId={marca.id} notas={marca.notas_ficha ?? ""} />
+              {marca.notas_ficha_editadas_en && (
+                <p style={{ margin: 0, fontSize: 12, color: "#64748b" }}>
+                  Editado por {editor?.nombre ?? "alguien del equipo"} el {diaMes(marca.notas_ficha_editadas_en)}
+                </p>
+              )}
+            </>
+          ) : (
+            <p style={aviso}>Para guardar notas falta ejecutar en Supabase {SQL_FICHAS_AUTO}.</p>
+          )}
+        </section>
       </div>
     </div>
   );
