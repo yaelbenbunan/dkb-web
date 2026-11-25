@@ -15,6 +15,8 @@ const m = vi.hoisted(() => ({
   actualizarLeadWeb: vi.fn(),
   createManualLead: vi.fn(),
 }));
+const f = vi.hoisted(() => ({ trasCambioDeFase: vi.fn() }));
+vi.mock("../ventas/fichas", async (original) => ({ ...(await original<typeof import("../ventas/fichas")>()), trasCambioDeFase: f.trasCambioDeFase }));
 vi.mock("../ventas/db", () => m);
 vi.mock("../imagina-leads", () => ({ createManualLead: m.createManualLead }));
 
@@ -38,7 +40,9 @@ const USUARIA = { id: "u1", nombre: "Paula", rol: "comercial", activa: true } as
 const CSV = "negocio,telefono,email\nGym Sol,600111222,\nFisio Norte,,fisio@norte.es\nYa Existe,,ya@a.es\nCliente,,cliente@a.es";
 
 beforeEach(() => {
-  Object.values(m).forEach((f) => f.mockReset());
+  Object.values(m).forEach((fn) => fn.mockReset());
+  f.trasCambioDeFase.mockReset();
+  f.trasCambioDeFase.mockResolvedValue(null);
   m.listContactosLeads.mockResolvedValue([{ email: "ya@a.es", telefono: null }]);
   m.listExclusiones.mockResolvedValue([{ email: "cliente@a.es", telefono: null, cif: null }]);
   m.crearLeads.mockResolvedValue({ ok: true, creados: 2 });
@@ -512,5 +516,38 @@ describe("autenticarWebhook", () => {
     expect(await autenticarWebhook("nope", "secreto-largo")).toBe(false);
     expect(await autenticarWebhook("hydrup", null)).toBe(false);
     expect(m.getMarcaPorSlug).toHaveBeenCalledWith("hydrup");
+  });
+});
+
+describe("ficha automática al pasar a Cliente", () => {
+  const FICHA = { id: "f1", slug: "gym-sol", nombre: "Gym Sol" };
+  test("moverLead a cliente llama a trasCambioDeFase y devuelve la ficha", async () => {
+    m.getLead.mockResolvedValue({ id: "l1", fase: "interesado" });
+    f.trasCambioDeFase.mockResolvedValue({ estado: "creada", marca: FICHA });
+    expect(await moverLead({ usuaria: USUARIA, leadId: "l1", fase: "cliente" })).toEqual({ ok: true, ficha: { slug: "gym-sol", nombre: "Gym Sol", creada: true } });
+    expect(f.trasCambioDeFase).toHaveBeenCalledWith("l1", "cliente", USUARIA);
+  });
+  test("si registrarActividad falla, no se crea ficha", async () => {
+    m.getLead.mockResolvedValue({ id: "l1", fase: "interesado" });
+    m.registrarActividad.mockResolvedValue({ ok: false, error: "No se pudo guardar." });
+    expect(await moverLead({ usuaria: USUARIA, leadId: "l1", fase: "cliente" })).toEqual({ ok: false, error: "No se pudo guardar." });
+    expect(f.trasCambioDeFase).not.toHaveBeenCalled();
+  });
+  test("a interesado no añade ficha", async () => {
+    m.getLead.mockResolvedValue({ id: "l1", fase: "nuevo" });
+    expect(await moverLead({ usuaria: USUARIA, leadId: "l1", fase: "interesado" })).toEqual({ ok: true });
+  });
+  test("si la ficha falla, el cambio sale bien con aviso", async () => {
+    m.getLead.mockResolvedValue({ id: "l1", fase: "interesado" });
+    f.trasCambioDeFase.mockResolvedValue({ estado: "error", error: "boom" });
+    const r = await cambiarFaseManual({ usuaria: USUARIA, leadId: "l1", cambio: { fase: "cliente", nota: "" } });
+    expect(r).toMatchObject({ ok: true, aviso: expect.stringContaining("boom") });
+  });
+  test("registrarLlamada pasa también por el gancho con la fase resultante", async () => {
+    m.getLead.mockResolvedValue({ id: "l1", fase: "nuevo" });
+    f.trasCambioDeFase.mockResolvedValue({ estado: "existia", marca: FICHA });
+    const r = await registrarLlamada({ usuaria: USUARIA, leadId: "l1", llamada: { resultado: "interesado", nota: "", proximo_seguimiento: null, proximo_seguimiento_hora: null } });
+    expect(f.trasCambioDeFase).toHaveBeenCalledWith("l1", "interesado", USUARIA);
+    expect(r).toMatchObject({ ok: true });
   });
 });

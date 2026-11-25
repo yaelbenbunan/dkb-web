@@ -25,6 +25,7 @@ import {
   type Marca,
   type Usuaria,
 } from "./db";
+import { conFicha, trasCambioDeFase, type EscrituraConFicha } from "./fichas";
 import { faseTrasLlamada, seguimientoTrasLlamada, type Fase } from "./dominio";
 import { clasificarLeads, parseVentasLeadsCsv, type LeadNuevo } from "./leads-csv";
 import type { ResultadoAccion } from "./resultado";
@@ -362,22 +363,38 @@ export async function crearLeadManual(input: {
   return { ok: true, leadId: lead.id };
 }
 
-export async function registrarLlamada(input: { usuaria: Usuaria; leadId: string; llamada: Llamada }): Promise<Escritura> {
+/**
+ * Registra el cambio y, si deja al lead en Cliente, le asegura su ficha. El
+ * cambio de fase manda: si la ficha falla, solo se añade un `aviso`.
+ */
+async function registrarYAsegurarFicha(
+  input: Parameters<typeof registrarActividad>[0],
+  usuaria: Usuaria,
+): Promise<EscrituraConFicha> {
+  const res = await registrarActividad(input);
+  if (!res.ok) return res;
+  return conFicha(res, await trasCambioDeFase(input.leadId, input.faseNueva, usuaria));
+}
+
+export async function registrarLlamada(input: { usuaria: Usuaria; leadId: string; llamada: Llamada }): Promise<EscrituraConFicha> {
   const lead = await getLead(input.leadId);
   if (!lead) return { ok: false, error: "Lead no encontrado." };
   const fase = faseTrasLlamada(lead.fase, input.llamada.resultado);
   // La hora solo viaja si el seguimiento sobrevive al resultado de la llamada.
   const proximo = seguimientoTrasLlamada(input.llamada.resultado, input.llamada.proximo_seguimiento);
-  return registrarActividad({
-    leadId: lead.id,
-    usuariaId: input.usuaria.id,
-    tipo: "llamada",
-    resultado: input.llamada.resultado,
-    nota: input.llamada.nota,
-    faseNueva: fase === lead.fase ? null : fase,
-    proximoSeguimiento: proximo,
-    proximoSeguimientoHora: proximo ? input.llamada.proximo_seguimiento_hora : null,
-  });
+  return registrarYAsegurarFicha(
+    {
+      leadId: lead.id,
+      usuariaId: input.usuaria.id,
+      tipo: "llamada",
+      resultado: input.llamada.resultado,
+      nota: input.llamada.nota,
+      faseNueva: fase === lead.fase ? null : fase,
+      proximoSeguimiento: proximo,
+      proximoSeguimientoHora: proximo ? input.llamada.proximo_seguimiento_hora : null,
+    },
+    input.usuaria,
+  );
 }
 
 export async function marcarMuestrasEnviadas(input: { usuaria: Usuaria; leadId: string; datos: NotaSeguimiento }): Promise<Escritura> {
@@ -408,17 +425,14 @@ export async function anadirNota(input: { usuaria: Usuaria; leadId: string; dato
   });
 }
 
-export async function cambiarFaseManual(input: { usuaria: Usuaria; leadId: string; cambio: CambioFase }): Promise<Escritura> {
+export async function cambiarFaseManual(input: { usuaria: Usuaria; leadId: string; cambio: CambioFase }): Promise<EscrituraConFicha> {
   const lead = await getLead(input.leadId);
   if (!lead) return { ok: false, error: "Lead no encontrado." };
   if (lead.fase === input.cambio.fase) return { ok: true };
-  return registrarActividad({
-    leadId: lead.id,
-    usuariaId: input.usuaria.id,
-    tipo: "cambio_fase",
-    nota: input.cambio.nota,
-    faseNueva: input.cambio.fase,
-  });
+  return registrarYAsegurarFicha(
+    { leadId: lead.id, usuariaId: input.usuaria.id, tipo: "cambio_fase", nota: input.cambio.nota, faseNueva: input.cambio.fase },
+    input.usuaria,
+  );
 }
 
 /**
@@ -426,14 +440,14 @@ export async function cambiarFaseManual(input: { usuaria: Usuaria; leadId: strin
  * apunta como envío de muestras, para que cuente en las métricas del mes; no
  * toca el próximo seguimiento: eso se decide en la ficha.
  */
-export async function moverLead(input: { usuaria: Usuaria; leadId: string; fase: Fase }): Promise<Escritura> {
+export async function moverLead(input: { usuaria: Usuaria; leadId: string; fase: Fase }): Promise<EscrituraConFicha> {
   const lead = await getLead(input.leadId);
   if (!lead) return { ok: false, error: "Lead no encontrado." };
   if (lead.fase === input.fase) return { ok: true };
   if (input.fase === "muestras") {
     return registrarActividad({ leadId: lead.id, usuariaId: input.usuaria.id, tipo: "muestras_enviadas", faseNueva: "muestras" });
   }
-  return registrarActividad({ leadId: lead.id, usuariaId: input.usuaria.id, tipo: "cambio_fase", faseNueva: input.fase });
+  return registrarYAsegurarFicha({ leadId: lead.id, usuariaId: input.usuaria.id, tipo: "cambio_fase", faseNueva: input.fase }, input.usuaria);
 }
 
 

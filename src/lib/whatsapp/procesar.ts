@@ -59,6 +59,7 @@ import {
   type Marca,
   type SecuenciaRow,
 } from "../ventas/db";
+import { trasCambioDeFase } from "../ventas/fichas";
 import { clasificarLeads } from "../ventas/leads-csv";
 import { claveDatoLead, difiereLead, MAX_DATO_LEAD, parsearSecuencia } from "../ventas/secuencias";
 import { resumenQuiz } from "../ventas/quiz";
@@ -946,6 +947,11 @@ async function avisarComercial(
     });
     if (!resultado.ok) {
       console.error("[whatsapp] fallo registrando el aviso/cambio de fase del lead", leadId, resultado.error);
+    }
+    // Pasó a Cliente por el bot: ficha automática, sin persona a quien anclarla.
+    const ficha = resultado.ok ? await trasCambioDeFase(leadId, cambios.faseNueva, null) : null;
+    if (ficha?.estado === "error") {
+      console.error("[whatsapp] el lead pasó a Cliente pero no se pudo crear su ficha", leadId, ficha.error);
     }
   } catch (e) {
     console.error("[whatsapp] fallo registrando el aviso/cambio de fase del lead", leadId, e);

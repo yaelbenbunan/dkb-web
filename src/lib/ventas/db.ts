@@ -771,13 +771,22 @@ function escrituraFichasAuto(r: { error: { message: string; code?: string } | nu
   return escritura(r, contexto);
 }
 
-/** La ficha que salió de ese lead. Sin la columna `lead_origen_id`, ninguna. */
-export async function getMarcaPorLeadOrigen(leadId: string): Promise<Marca | null> {
-  return tolerarMigracionPendiente<Marca | null>(
+/**
+ * La ficha que salió de ese lead, o `"falta_migracion"` si la base aún no tiene
+ * la columna `lead_origen_id` (para distinguirlo de «no hay ficha»).
+ */
+export async function buscarMarcaPorLeadOrigen(leadId: string): Promise<Marca | null | "falta_migracion"> {
+  return tolerarMigracionPendiente<Marca | null | "falta_migracion">(
     async () => comprobar((await db().from("ventas_marcas").select("*").eq("lead_origen_id", leadId).maybeSingle()) as Respuesta<Marca>, "getMarcaPorLeadOrigen"),
-    () => null,
+    () => "falta_migracion",
     "getMarcaPorLeadOrigen",
   );
+}
+
+/** La ficha que salió de ese lead. Sin la columna `lead_origen_id`, ninguna. */
+export async function getMarcaPorLeadOrigen(leadId: string): Promise<Marca | null> {
+  const r = await buscarMarcaPorLeadOrigen(leadId);
+  return r === "falta_migracion" ? null : r;
 }
 
 /**
