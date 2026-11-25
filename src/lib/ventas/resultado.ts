@@ -1,9 +1,10 @@
 /** Respuesta de las server actions del módulo de ventas. Vive fuera de los
  *  ficheros "use server", que solo pueden exportar funciones asíncronas.
- *  `enlace` es un atajo que acompaña al mensaje (p. ej. «Ver ficha»). */
+ *  `enlace` es un atajo que acompaña al mensaje (p. ej. «Ver ficha»).
+ *  `parecidas`: fichas con nombre parecido que se ofrecen antes de crear otra. */
 export type ResultadoAccion =
   | { ok: true; mensaje?: string; enlace?: { href: string; texto: string } }
-  | { ok: false; error: string };
+  | { ok: false; error: string; parecidas?: { id: string; nombre: string }[] };
 
 /** Lo que una escritura de fase añade cuando el lead pasa a Cliente. */
 type ConFicha = { ficha?: { slug: string; nombre: string; creada: boolean }; aviso?: string };

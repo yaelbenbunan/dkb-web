@@ -1,5 +1,5 @@
 import type { AltaCliente } from "@/lib/altas/db";
-import { SECCIONES_ALTA, valorLegible } from "@/lib/altas/preguntas";
+import { SECCIONES_ALTA, valorLegible, type SeccionAlta } from "@/lib/altas/preguntas";
 import { tarjeta, titulo } from "./estilos";
 
 function tamanoLegible(bytes: number): string {
@@ -12,15 +12,25 @@ const ES_HTTP = /^https?:\/\//i;
 
 const vacio = <span style={{ color: "#94a3b8" }}>—</span>;
 
+/** ¿Hay alguna respuesta o archivo de la sección? */
+function tieneDatos(seccion: SeccionAlta, alta: AltaCliente): boolean {
+  return seccion.campos.some((c) =>
+    c.tipo === "archivos" ? alta.archivos.some((a) => a.campo === c.archivo) : valorLegible(c, alta.respuestas[c.id]) !== "",
+  );
+}
+
 /**
  * Lo que rellenó el cliente en su alta, sección a sección, con sus archivos
  * para descargar. Lo usan la página del alta y la ficha del cliente.
  * `descargas`: enlaces firmados por ruta (`firmarDescargas`, caducan en 1 h).
+ * Las secciones que dependen de un servicio (la Web) solo salen si tienen
+ * algo: así se siguen viendo aunque después cambien los servicios.
  */
 export function DatosAlta({ alta, descargas }: { alta: AltaCliente; descargas: Map<string, string> }) {
+  const secciones = SECCIONES_ALTA.filter((s) => !s.visibleSiServicio || tieneDatos(s, alta));
   return (
     <>
-      {SECCIONES_ALTA.map((seccion, i) => (
+      {secciones.map((seccion, i) => (
         <section key={seccion.id} style={tarjeta}>
           <h2 style={titulo}>
             {i + 1}. {seccion.titulo}

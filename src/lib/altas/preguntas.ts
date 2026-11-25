@@ -51,6 +51,9 @@ export interface SeccionAlta {
   id: string;
   titulo: string;
   descripcion?: string;
+  /** Solo se pide si el cliente tiene contratado ese servicio (clave de
+   *  lib/ventas/proyectos.ts). El servidor descarta sus respuestas si no. */
+  visibleSiServicio?: string;
   campos: readonly CampoAlta[];
 }
 
@@ -118,6 +121,73 @@ export const SECCIONES_ALTA: readonly SeccionAlta[] = [
         ],
       },
       { id: "no_usar", etiqueta: "Palabras, mensajes o imágenes que no queréis que usemos", tipo: "textoLargo" },
+    ],
+  },
+  {
+    id: "web",
+    titulo: "Web",
+    descripcion: "Lo que necesitamos para montar vuestra web. Nada es obligatorio: rellenad lo que tengáis.",
+    visibleSiServicio: "web",
+    campos: [
+      {
+        id: "logo_vectorial",
+        etiqueta: "Logo en vectorial",
+        tipo: "archivos",
+        archivo: "logo_vectorial",
+        ayuda: "En SVG, AI o EPS: así se ve nítido en cualquier pantalla.",
+      },
+      {
+        id: "logo_negativo",
+        etiqueta: "Logo en negativo",
+        tipo: "archivos",
+        archivo: "logo_negativo",
+        ayuda: "Versión en blanco para fondos oscuros.",
+      },
+      {
+        id: "tipografias",
+        etiqueta: "Tipografías corporativas",
+        tipo: "texto",
+        max: 300,
+        ayuda: "El nombre de las fuentes que usáis, o «no tenemos».",
+      },
+      {
+        id: "cifras",
+        etiqueta: "Cifras que podamos publicar",
+        tipo: "textoLargo",
+        ayuda: "Años en el sector, número de clientes, certificaciones…",
+      },
+      {
+        id: "testimonios",
+        etiqueta: "Testimonios de clientes",
+        tipo: "textoLargo",
+        ayuda: "Nombre, cargo, empresa y la frase. Indica si tenéis su permiso para publicarlos.",
+      },
+      { id: "logos_clientes", etiqueta: "Logos de vuestros clientes", tipo: "archivos", archivo: "logos_clientes", ayuda: "Para enseñar con quién trabajáis." },
+      { id: "logos_clientes_permiso", etiqueta: "¿Tenéis permiso de esos clientes para mostrar sus logos?", tipo: "siNo" },
+      { id: "dominio", etiqueta: "Dominio", tipo: "texto", placeholder: "Por ejemplo: nubosoft.es" },
+      { id: "dns_gestor", etiqueta: "Quién gestiona el DNS", tipo: "texto", ayuda: "Dónde está comprado el dominio o quién lo gestiona." },
+      {
+        id: "contenido_migrar",
+        etiqueta: "Contenido de la web actual que hay que conservar",
+        tipo: "textoLargo",
+        ayuda: "Blog, páginas o direcciones (URLs) que queréis mantener.",
+      },
+      { id: "whatsapp_web", etiqueta: "WhatsApp para la burbuja de la web", tipo: "telefono", ayuda: "Con prefijo, por ejemplo +34 600 000 000." },
+      { id: "email_avisos_leads", etiqueta: "Email para avisaros de cada contacto nuevo", tipo: "email" },
+      {
+        id: "datos_registro_mercantil",
+        etiqueta: "Datos del Registro Mercantil",
+        tipo: "texto",
+        max: 300,
+        ayuda: "Tomo, folio, hoja e inscripción, para los textos legales.",
+      },
+      { id: "email_privacidad", etiqueta: "Email para temas de privacidad", tipo: "email", ayuda: "El que saldrá en el aviso legal y la política de privacidad." },
+      {
+        id: "servicios_prioritarios_web",
+        etiqueta: "Qué servicios protagonizan la web",
+        tipo: "textoLargo",
+        ayuda: "Cuáles tienen que ser protagonistas y cuáles solo se mencionan.",
+      },
     ],
   },
   {
@@ -276,6 +346,21 @@ export const SECCIONES_ALTA: readonly SeccionAlta[] = [
 
 export const CAMPOS_ALTA: readonly CampoAlta[] = SECCIONES_ALTA.flatMap((s) => s.campos);
 
+/** ¿Se pide la sección con estos servicios? Sin condición, siempre. */
+export function seccionVisible(seccion: SeccionAlta, servicios: readonly string[]): boolean {
+  return !seccion.visibleSiServicio || servicios.includes(seccion.visibleSiServicio);
+}
+
+/** Las preguntas de las secciones que se piden con estos servicios, en orden. */
+export function camposVisibles(servicios: readonly string[]): CampoAlta[] {
+  return SECCIONES_ALTA.filter((s) => seccionVisible(s, servicios)).flatMap((s) => s.campos);
+}
+
+/** ¿El campo de archivos está en una sección que se pide con estos servicios? */
+export function campoArchivoVisible(campo: NombreCampoArchivo, servicios: readonly string[]): boolean {
+  return camposVisibles(servicios).some((c) => c.archivo === campo);
+}
+
 /* Validación ------------------------------------------------------------------ */
 
 const MAX_TEXTO = 200;
@@ -389,14 +474,16 @@ export type LeidoAlta = { ok: true; datos: RespuestasAlta } | { ok: false; error
 
 /**
  * Valida y limpia las respuestas que manda el navegador. Solo se quedan las
- * claves que son preguntas (lo demás se descarta); devuelve el primer error,
- * en el orden del formulario, para enseñarlo tal cual.
+ * claves que son preguntas de las secciones visibles con `servicios` (lo demás
+ * se descarta sin validar); devuelve el primer error, en el orden del
+ * formulario, para enseñarlo tal cual.
  */
-export function leerRespuestasAlta(entrada: unknown): LeidoAlta {
+export function leerRespuestasAlta(entrada: unknown, servicios: readonly string[] = []): LeidoAlta {
   if (!entrada || typeof entrada !== "object" || Array.isArray(entrada)) return { ok: false, error: "No se han recibido las respuestas." };
   const bruto = entrada as Record<string, unknown>;
   const datos: RespuestasAlta = {};
-  for (const campo of CAMPOS_ALTA) {
+  const campos = camposVisibles(servicios);
+  for (const campo of campos) {
     if (campo.tipo === "archivos") continue;
     const valor = Object.prototype.hasOwnProperty.call(bruto, campo.id) ? bruto[campo.id] : undefined;
     const r = esquemaDe(campo).safeParse(valor);
@@ -418,7 +505,7 @@ export function leerRespuestasAlta(entrada: unknown): LeidoAlta {
   }
   // Lo que depende de otra respuesta solo se guarda si esa respuesta lo pide
   // (p. ej. el enlace de Facebook con «¿Tenéis Facebook?» en «No» se descarta).
-  for (const campo of CAMPOS_ALTA) {
+  for (const campo of campos) {
     if (campo.visibleSi && campo.id in datos && !cumpleCondicion(campo, datos)) delete datos[campo.id];
   }
   return { ok: true, datos };

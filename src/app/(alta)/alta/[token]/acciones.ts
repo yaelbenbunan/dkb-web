@@ -27,8 +27,10 @@ import {
   type AltaCliente,
 } from "@/lib/altas/db";
 import { reservarFirma } from "@/lib/altas/pendientes";
-import { CAMPOS_ALTA, leerRespuestasAlta } from "@/lib/altas/preguntas";
+import { campoArchivoVisible, camposVisibles, leerRespuestasAlta } from "@/lib/altas/preguntas";
+import { serviciosEfectivos } from "@/lib/altas/servicios";
 import { esFormatoTokenAlta } from "@/lib/altas/token";
+import { getMarcaPorId } from "@/lib/ventas/db";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 
 /**
@@ -45,6 +47,19 @@ async function altaActiva(token: unknown): Promise<AltaCliente | null> {
   if (!esFormatoTokenAlta(token)) return null;
   const alta = await getAltaPorToken(token);
   return alta?.activa ? alta : null;
+}
+
+/**
+ * Los servicios que deciden qué secciones se piden: se calculan aquí, en el
+ * servidor (alta + ficha unida), nunca se aceptan del navegador. Si la ficha
+ * no se puede leer, cuentan los del alta.
+ */
+async function serviciosDeAlta(alta: AltaCliente): Promise<string[]> {
+  const marca = alta.marca_id ? await getMarcaPorId(alta.marca_id).catch((e: unknown) => {
+    console.error("[altas] no se pudo leer la ficha del alta", e);
+    return null;
+  }) : null;
+  return serviciosEfectivos(alta, marca);
 }
 
 /** El nombre original solo se enseña (panel y descarga): sin control, recortado. */
@@ -68,6 +83,8 @@ export async function pedirSubidaAction(token: string, archivo: { campo: string;
   if (!alta) return NO_VALIDO;
   const v = validarArchivo(archivo.campo, archivo.nombre, archivo.tamano, archivo.tipo);
   if (!v.ok) return v;
+  // Un campo de una sección que este cliente no tiene (p. ej. la Web) no admite archivos.
+  if (!campoArchivoVisible(archivo.campo as NombreCampoArchivo, await serviciosDeAlta(alta))) return { ok: false, error: "Ese campo no admite archivos." };
 
   const uso = await usoAlta(alta);
   const ruta = construirRuta(alta.id, archivo.campo as NombreCampoArchivo, archivo.nombre, crypto.randomUUID());
@@ -91,7 +108,7 @@ type Leidos = { ok: true; archivos: ArchivoAlta[]; quitados: string[] } | { ok: 
  * quitan los que conocía y ya no manda. Los nuevos tienen que estar de verdad
  * en el bucket y ser de esta alta.
  */
-async function leerArchivos(alta: AltaCliente, lista: unknown, conocidas: unknown): Promise<Leidos> {
+async function leerArchivos(alta: AltaCliente, lista: unknown, conocidas: unknown, servicios: readonly string[]): Promise<Leidos> {
   if (!Array.isArray(lista) || lista.length > MAX_ARCHIVOS_ALTA) return { ok: false, error: "La lista de archivos no es válida." };
   const guardados = new Map(alta.archivos.map((a) => [a.ruta, a]));
   const conoce = Array.isArray(conocidas) ? new Set(conocidas.filter((r): r is string => typeof r === "string")) : new Set(guardados.keys());
@@ -108,7 +125,8 @@ async function leerArchivos(alta: AltaCliente, lista: unknown, conocidas: unknow
       archivos.push(previo);
       continue;
     }
-    if (!rutaEsDelCampo(item.ruta, alta.id, item.campo)) return { ok: false, error: "Uno de los archivos no es válido. Quítalo y vuelve a añadirlo." };
+    // Lo ya guardado se conserva aunque cambien los servicios; lo nuevo, solo si su sección se pide.
+    if (!rutaEsDelCampo(item.ruta, alta.id, item.campo) || !campoArchivoVisible(item.campo, servicios)) return { ok: false, error: "Uno de los archivos no es válido. Quítalo y vuelve a añadirlo." };
     const nombre = nombreVisible(item.nombre);
     const info = await infoArchivo(item.ruta);
     if (info.estado === "no_existe") return { ok: false, error: `«${nombre}» no se llegó a subir. Quítalo y vuelve a añadirlo.` };
@@ -127,7 +145,7 @@ async function leerArchivos(alta: AltaCliente, lista: unknown, conocidas: unknow
     }
   }
   if (archivos.length > MAX_ARCHIVOS_ALTA || archivos.reduce((n, a) => n + a.tamano, 0) > MAX_BYTES_ALTA) return { ok: false, error: ERROR_CUPO };
-  for (const campo of CAMPOS_ALTA) {
+  for (const campo of camposVisibles(servicios)) {
     if (campo.tipo === "archivos" && campo.obligatorio && campo.archivo && !archivos.some((a) => a.campo === campo.archivo)) {
       return { ok: false, error: `Falta «${campo.etiqueta}»: sube al menos un archivo.` };
     }
@@ -140,13 +158,15 @@ async function leerArchivos(alta: AltaCliente, lista: unknown, conocidas: unknow
 export async function enviarAltaAction(token: string, respuestas: unknown, archivosEnviados: unknown, conocidas?: unknown): Promise<ResultadoAccion> {
   let alta = await altaActiva(token);
   if (!alta) return NO_VALIDO;
-  const leidas = leerRespuestasAlta(respuestas);
+  const servicios = await serviciosDeAlta(alta);
+  // Las respuestas de secciones que no se piden (p. ej. la Web sin ese servicio) se descartan.
+  const leidas = leerRespuestasAlta(respuestas, servicios);
   if (!leidas.ok) return leidas;
 
   // Dos intentos: si otra pestaña ha enviado a la vez, se vuelve a leer lo
   // guardado y se decide de nuevo qué se queda y qué se borra.
   for (let intento = 0; ; intento++) {
-    const leidos = await leerArchivos(alta, archivosEnviados, conocidas);
+    const leidos = await leerArchivos(alta, archivosEnviados, conocidas, servicios);
     if (!leidos.ok) return leidos;
     const guardado = await guardarEnvioAlta(alta.id, { respuestas: leidas.datos, archivos: leidos.archivos }, alta.enviada_en);
     if (!guardado.ok) {

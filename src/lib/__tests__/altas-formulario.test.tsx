@@ -69,3 +69,15 @@ describe("FormularioAlta: borrador local", () => {
     expect(localStorage.getItem(claveBorrador(TOKEN))).toBeNull();
   });
 });
+
+describe("FormularioAlta: sección Web", () => {
+  test("sin el servicio web no sale; con él, sí", () => {
+    pintar();
+    expect(screen.queryByRole("heading", { level: 2, name: "Web" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Dominio/)).not.toBeInTheDocument();
+    document.body.innerHTML = "";
+    pintar({ servicios: ["web"] });
+    expect(screen.getByRole("heading", { level: 2, name: "Web" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Dominio/)).toBeInTheDocument();
+  });
+});

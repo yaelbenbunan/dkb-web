@@ -65,6 +65,28 @@ export const CAMPOS_ARCHIVO = {
     formatos: "JPG, PNG, WEBP, HEIC, MP4 o MOV",
     maxArchivos: 40,
   },
+  // Sección Web (solo si el cliente tiene la web contratada).
+  logo_vectorial: {
+    seccion: "web",
+    etiqueta: "Logo en vectorial",
+    extensiones: ["svg", "ai", "eps"],
+    formatos: "SVG, AI o EPS",
+    maxArchivos: 5,
+  },
+  logo_negativo: {
+    seccion: "web",
+    etiqueta: "Logo en negativo",
+    extensiones: ["svg", "ai", "eps", "pdf", "png"],
+    formatos: "SVG, AI, EPS, PDF o PNG",
+    maxArchivos: 5,
+  },
+  logos_clientes: {
+    seccion: "web",
+    etiqueta: "Logos de clientes",
+    extensiones: ["svg", "png", "jpg", "jpeg", "webp", "pdf"],
+    formatos: "SVG, PNG, JPG, WEBP o PDF",
+    maxArchivos: 30,
+  },
 } as const satisfies Record<string, CampoArchivo>;
 
 export type NombreCampoArchivo = keyof typeof CAMPOS_ARCHIVO;

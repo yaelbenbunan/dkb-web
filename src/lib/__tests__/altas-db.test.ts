@@ -136,16 +136,26 @@ describe("usoAlta", () => {
   const ID = "11111111-2222-4333-8444-555555555555";
 
   test("cuenta los objetos del bucket con su ruta completa y su tamaño real", async () => {
-    s.list.mockResolvedValue({
-      data: [
-        { id: "o1", name: "u1-logo.svg", metadata: { size: 100 } },
-        { id: null, name: "subcarpeta" },
-        { id: "o2", name: "u2-foto.jpg", metadata: { size: 50 } },
-      ],
-      error: null,
+    s.list.mockImplementation(async (carpeta: string) =>
+      carpeta.endsWith("/diseno")
+        ? {
+            data: [
+              { id: "o1", name: "u1-logo.svg", metadata: { size: 100 } },
+              { id: null, name: "subcarpeta" },
+              { id: "o2", name: "u2-foto.jpg", metadata: { size: 50 } },
+            ],
+            error: null,
+          }
+        : { data: [{ id: "o3", name: "u3-vector.svg", metadata: { size: 10 } }], error: null },
+    );
+    expect(await usoAlta({ id: ID, archivos: [] })).toEqual({
+      archivos: 3,
+      bytes: 160,
+      rutas: [`${ID}/diseno/u1-logo.svg`, `${ID}/diseno/u2-foto.jpg`, `${ID}/web/u3-vector.svg`],
     });
-    expect(await usoAlta({ id: ID, archivos: [] })).toEqual({ archivos: 2, bytes: 150, rutas: [`${ID}/diseno/u1-logo.svg`, `${ID}/diseno/u2-foto.jpg`] });
     expect(s.list).toHaveBeenCalledWith(`${ID}/diseno`, { limit: 1000 });
+    // La sección Web tiene su propia carpeta en el bucket: también cuenta para el cupo.
+    expect(s.list).toHaveBeenCalledWith(`${ID}/web`, { limit: 1000 });
   });
 
   test("si el listado falla, cuenta lo guardado", async () => {

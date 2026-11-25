@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { aceptAttr, CAMPOS_ARCHIVO, validarArchivo, type NombreCampoArchivo } from "@/lib/altas/archivos";
-import { CAMPOS_ALTA, SECCIONES_ALTA, cumpleCondicion, leerRespuestasAlta, type CampoAlta, type RespuestasAlta } from "@/lib/altas/preguntas";
+import {
+  SECCIONES_ALTA,
+  campoArchivoVisible,
+  camposVisibles,
+  cumpleCondicion,
+  leerRespuestasAlta,
+  seccionVisible,
+  type CampoAlta,
+  type RespuestasAlta,
+} from "@/lib/altas/preguntas";
 import { borrarBorrador, guardarBorrador, interpretarBorrador, leerBorradorCrudo } from "@/lib/altas/borrador";
 import { enviarAltaAction, pedirSubidaAction, quitarArchivoAction } from "./acciones";
 import { subirConUrlFirmada as subir } from "@/lib/subida-firmada";
@@ -42,6 +51,7 @@ function tamanoLegible(bytes: number): string {
 }
 
 const esVisible = cumpleCondicion;
+const SIN_SERVICIOS: readonly string[] = [];
 
 function Etiqueta({ campo, htmlFor }: { campo: CampoAlta; htmlFor?: string }) {
   const contenido = (
@@ -79,13 +89,18 @@ export function FormularioAlta({
   respuestas,
   archivos: archivosIniciales,
   enviadaEn,
+  servicios = SIN_SERVICIOS,
 }: {
   token: string;
   cliente: string;
   respuestas: RespuestasAlta;
   archivos: ArchivoInicial[];
   enviadaEn: string | null;
+  /** Servicios efectivos del alta (los calcula el servidor): deciden qué secciones salen. */
+  servicios?: readonly string[];
 }) {
+  const secciones = useMemo(() => SECCIONES_ALTA.filter((s) => seccionVisible(s, servicios)), [servicios]);
+  const campos = useMemo(() => camposVisibles(servicios), [servicios]);
   // Borrador local: se lee como almacén externo para que el HTML del servidor
   // (sin borrador) y la hidratación coincidan; justo después se usa el borrador.
   const crudo = useSyncExternalStore(sinSuscripcion, () => leerBorradorCrudo(token), () => null);
@@ -156,19 +171,22 @@ export function FormularioAlta({
   function enviar() {
     setError(null);
     // Lo que está oculto (p. ej. el enlace de Facebook tras marcar «No») no se guarda.
-    const visibles = Object.fromEntries(CAMPOS_ALTA.filter((c) => esVisible(c, valores)).map((c) => [c.id, valores[c.id]]));
+    const visibles = Object.fromEntries(campos.filter((c) => esVisible(c, valores)).map((c) => [c.id, valores[c.id]]));
     if (archivos.some((a) => a.estado === "subiendo")) {
       setError("Espera a que terminen de subirse los archivos.");
       return;
     }
-    const local = leerRespuestasAlta(visibles);
+    const local = leerRespuestasAlta(visibles, servicios);
     if (!local.ok) {
       setError(local.error);
       if (local.campo) document.getElementById(`campo-${local.campo}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    const listos = archivos.filter((a) => a.estado === "listo" && a.ruta).map((a) => ({ campo: a.campo, ruta: a.ruta as string, nombre: a.nombre }));
-    for (const c of CAMPOS_ALTA) {
+    // Lo nuevo de una sección que ya no se pide (un borrador viejo) no se manda; lo ya enviado, sí, para no borrarlo.
+    const listos = archivos
+      .filter((a) => a.estado === "listo" && a.ruta && (guardados.has(a.ruta) || campoArchivoVisible(a.campo, servicios)))
+      .map((a) => ({ campo: a.campo, ruta: a.ruta as string, nombre: a.nombre }));
+    for (const c of campos) {
       if (c.tipo === "archivos" && c.obligatorio && !listos.some((a) => a.campo === c.archivo)) {
         setError(`Falta «${c.etiqueta}»: sube al menos un archivo.`);
         document.getElementById(`campo-${c.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -456,7 +474,7 @@ export function FormularioAlta({
             Ya nos enviaste este formulario. Puedes cambiar lo que quieras y volver a enviarlo: sustituirá al anterior.
           </p>
         )}
-        {SECCIONES_ALTA.map((seccion, i) => (
+        {secciones.map((seccion, i) => (
           <section key={seccion.id} aria-labelledby={`seccion-${seccion.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
             <div className="flex items-center gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0b3ae7] text-sm font-bold text-white" aria-hidden>

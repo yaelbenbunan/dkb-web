@@ -77,6 +77,21 @@ describe("validación de archivos por campo", () => {
     expect(CAMPOS_ARCHIVO.logo.seccion).toBe("diseno");
     expect(CAMPOS_ARCHIVO.manual.seccion).toBe("diseno");
     expect(CAMPOS_ARCHIVO.fotos.seccion).toBe("diseno");
+    expect(CAMPOS_ARCHIVO.logo_vectorial.seccion).toBe("web");
+    expect(CAMPOS_ARCHIVO.logo_negativo.seccion).toBe("web");
+    expect(CAMPOS_ARCHIVO.logos_clientes.seccion).toBe("web");
+  });
+
+  test("campos de la sección Web: logo vectorial, logo en negativo y logos de clientes", () => {
+    const png = validarArchivo("logo_vectorial", "a.png", 10, "image/png");
+    expect(png).toEqual({ ok: false, error: expect.stringContaining("SVG, AI o EPS") });
+    for (const n of ["a.svg", "a.ai", "a.eps"]) expect(validarArchivo("logo_vectorial", n, 10, "").ok).toBe(true);
+    expect(CAMPOS_ARCHIVO.logo_negativo.extensiones).toEqual(CAMPOS_ARCHIVO.logo.extensiones);
+    expect(CAMPOS_ARCHIVO.logo_vectorial.maxArchivos).toBe(5);
+    expect(CAMPOS_ARCHIVO.logo_negativo.maxArchivos).toBe(5);
+    expect(CAMPOS_ARCHIVO.logos_clientes.maxArchivos).toBe(30);
+    for (const n of ["a.svg", "a.png", "a.jpg", "a.jpeg", "a.webp", "a.pdf"]) expect(validarArchivo("logos_clientes", n, 10, "").ok).toBe(true);
+    expect(validarArchivo("logos_clientes", "a.mp4", 10, "").ok).toBe(false);
   });
 });
 

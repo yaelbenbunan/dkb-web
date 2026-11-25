@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ getAltaPorToken: vi.fn() }));
+const m = vi.hoisted(() => ({ getAltaPorToken: vi.fn(), getMarcaPorId: vi.fn() }));
 vi.mock("@/lib/altas/db", () => ({ getAltaPorToken: m.getAltaPorToken }));
+vi.mock("@/lib/ventas/db", () => ({ getMarcaPorId: m.getMarcaPorId }));
 vi.mock("@/app/(alta)/alta/[token]/acciones", () => ({ enviarAltaAction: vi.fn(), pedirSubidaAction: vi.fn(), quitarArchivoAction: vi.fn() }));
 
 import AltaClientePage, { metadata } from "@/app/(alta)/alta/[token]/page";
@@ -15,7 +16,10 @@ async function pintar() {
 }
 
 describe("/alta/[token]", () => {
-  beforeEach(() => m.getAltaPorToken.mockReset());
+  beforeEach(() => {
+    m.getAltaPorToken.mockReset();
+    m.getMarcaPorId.mockReset();
+  });
 
   test("no se indexa ni pasa el token en el Referer", () => {
     expect(metadata.robots).toMatchObject({ index: false });
@@ -37,6 +41,28 @@ describe("/alta/[token]", () => {
     m.getAltaPorToken.mockResolvedValueOnce(alta());
     await pintar();
     expect(screen.getByRole("heading", { level: 1, name: "Bienvenido a Dinkbit, Nubosoft" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(8);
+  });
+
+  test("con el servicio web en el alta, sale la sección Web", async () => {
+    m.getAltaPorToken.mockResolvedValueOnce(alta({ servicios: ["web"] }));
+    await pintar();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(9);
+    expect(screen.getByRole("heading", { level: 2, name: "Web" })).toBeInTheDocument();
+  });
+
+  test("unida a una ficha con servicios, mandan los de la ficha", async () => {
+    m.getAltaPorToken.mockResolvedValueOnce(alta({ servicios: ["web"], marca_id: "m1" }));
+    m.getMarcaPorId.mockResolvedValueOnce({ id: "m1", servicios: ["rrss"] });
+    await pintar();
+    expect(m.getMarcaPorId).toHaveBeenCalledWith("m1");
+    expect(screen.queryByRole("heading", { level: 2, name: "Web" })).not.toBeInTheDocument();
+  });
+
+  test("si no se puede leer la ficha, el formulario carga igual", async () => {
+    m.getAltaPorToken.mockResolvedValueOnce(alta({ marca_id: "m1" }));
+    m.getMarcaPorId.mockRejectedValueOnce(new Error("caída"));
+    await pintar();
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(8);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { SECCIONES_ALTA, leerRespuestasAlta, valorLegible } from "@/lib/altas/preguntas";
+import { SECCIONES_ALTA, camposVisibles, leerRespuestasAlta, seccionVisible, valorLegible } from "@/lib/altas/preguntas";
+import { serviciosEfectivos } from "@/lib/altas/servicios";
 
 /** Lo mínimo que pide el formulario para enviarse. */
 function minimas(): Record<string, unknown> {
@@ -23,8 +24,8 @@ function minimas(): Record<string, unknown> {
 }
 
 describe("preguntas del alta", () => {
-  test("son 8 secciones con ids únicos en todo el formulario", () => {
-    expect(SECCIONES_ALTA).toHaveLength(8);
+  test("son 9 secciones con ids únicos en todo el formulario", () => {
+    expect(SECCIONES_ALTA).toHaveLength(9);
     const ids = SECCIONES_ALTA.flatMap((s) => s.campos.map((c) => c.id));
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -155,5 +156,66 @@ describe("preguntas del alta", () => {
   test("y lo conserva cuando sí lo pide", () => {
     const r = leerRespuestasAlta({ ...minimas(), objetivos_branding: ["otro"], objetivos_otro: "Ventas", crm: "otro", crm_otro: "HubSpot", facebook: true, facebook_url: "facebook.com/n" });
     expect(r.ok && [r.datos.objetivos_otro, r.datos.crm_otro, r.datos.facebook_url]).toEqual(["Ventas", "HubSpot", "https://facebook.com/n"]);
+  });
+});
+
+describe("sección Web, solo si se ha contratado la web", () => {
+  const WEB = SECCIONES_ALTA.find((x) => x.id === "web");
+
+  test("va justo después de Diseño, depende del servicio web y no tiene obligatorios", () => {
+    expect(SECCIONES_ALTA.map((x) => x.id).indexOf("web")).toBe(SECCIONES_ALTA.map((x) => x.id).indexOf("diseno") + 1);
+    expect(WEB?.visibleSiServicio).toBe("web");
+    expect(WEB?.campos.map((c) => c.id)).toEqual([
+      "logo_vectorial", "logo_negativo", "tipografias", "cifras", "testimonios", "logos_clientes", "logos_clientes_permiso",
+      "dominio", "dns_gestor", "contenido_migrar", "whatsapp_web", "email_avisos_leads", "datos_registro_mercantil",
+      "email_privacidad", "servicios_prioritarios_web",
+    ]);
+    expect(WEB?.campos.some((c) => c.obligatorio)).toBe(false);
+    const tipo = Object.fromEntries((WEB?.campos ?? []).map((c) => [c.id, c.tipo]));
+    expect(tipo).toMatchObject({
+      logo_vectorial: "archivos", logo_negativo: "archivos", logos_clientes: "archivos", tipografias: "texto", cifras: "textoLargo",
+      testimonios: "textoLargo", logos_clientes_permiso: "siNo", dominio: "texto", dns_gestor: "texto", contenido_migrar: "textoLargo",
+      whatsapp_web: "telefono", email_avisos_leads: "email", datos_registro_mercantil: "texto", email_privacidad: "email",
+      servicios_prioritarios_web: "textoLargo",
+    });
+    expect(WEB?.campos.find((c) => c.id === "logos_clientes_permiso")?.visibleSi).toBeUndefined();
+  });
+
+  test("seccionVisible y camposVisibles miran los servicios", () => {
+    expect(seccionVisible(WEB!, [])).toBe(false);
+    expect(seccionVisible(WEB!, ["rrss", "web"])).toBe(true);
+    expect(seccionVisible(SECCIONES_ALTA[0], [])).toBe(true);
+    expect(camposVisibles([]).some((c) => c.id === "dominio")).toBe(false);
+    expect(camposVisibles(["web"]).some((c) => c.id === "dominio")).toBe(true);
+  });
+
+  test("sin el servicio web, sus respuestas se descartan (y no se validan)", () => {
+    const r = leerRespuestasAlta({ ...minimas(), dominio: "x.es", email_avisos_leads: "no" }, []);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.datos).not.toHaveProperty("dominio");
+      expect(r.datos).not.toHaveProperty("email_avisos_leads");
+    }
+    const porDefecto = leerRespuestasAlta({ ...minimas(), dominio: "x.es" });
+    expect(porDefecto.ok && porDefecto.datos).not.toHaveProperty("dominio");
+  });
+
+  test("con el servicio web, se guardan y se validan", () => {
+    const r = leerRespuestasAlta({ ...minimas(), dominio: "x.es", logos_clientes_permiso: true }, ["web"]);
+    expect(r.ok && r.datos).toMatchObject({ dominio: "x.es", logos_clientes_permiso: true });
+    const mal = leerRespuestasAlta({ ...minimas(), email_avisos_leads: "no" }, ["web"]);
+    expect(mal).toMatchObject({ ok: false, campo: "email_avisos_leads", error: expect.stringMatching(/email/i) });
+  });
+});
+
+describe("servicios efectivos del alta", () => {
+  test("los de la ficha si tiene alguno; si no, los del alta; solo claves reales", () => {
+    expect(serviciosEfectivos({ servicios: ["web"] }, { servicios: [] })).toEqual(["web"]);
+    expect(serviciosEfectivos({ servicios: ["web"] }, { servicios: ["rrss"] })).toEqual(["rrss"]);
+    expect(serviciosEfectivos({ servicios: ["rrss", "inventado", "web"] }, null)).toEqual(["web", "rrss"]);
+  });
+  test("sin la columna (migración pendiente): ninguno", () => {
+    expect(serviciosEfectivos({}, null)).toEqual([]);
+    expect(serviciosEfectivos({ servicios: null }, { servicios: undefined })).toEqual([]);
   });
 });

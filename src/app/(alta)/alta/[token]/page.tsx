@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { CONTACT_INFO } from "@/lib/contact-info";
 import { getAltaPorToken } from "@/lib/altas/db";
+import { serviciosEfectivos } from "@/lib/altas/servicios";
+import { getMarcaPorId } from "@/lib/ventas/db";
 import { FormularioAlta, type ArchivoInicial } from "./FormularioAlta";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +35,10 @@ export default async function AltaClientePage({ params }: { params: Promise<{ to
   // Inexistente y desactivado se ven igual: no se dice por qué.
   if (!alta || !alta.activa) return <EnlaceNoValido />;
 
+  // Los servicios deciden qué secciones salen (p. ej. la Web). Si la ficha no
+  // se puede leer, cuentan los del alta: el formulario carga igual.
+  const marca = alta.marca_id ? await getMarcaPorId(alta.marca_id).catch(() => null) : null;
+  const servicios = serviciosEfectivos(alta, marca);
   const archivos: ArchivoInicial[] = alta.archivos.map(({ campo, ruta, nombre, tamano }) => ({ campo, ruta, nombre, tamano }));
   return (
     <FormularioAlta
@@ -41,6 +47,7 @@ export default async function AltaClientePage({ params }: { params: Promise<{ to
       respuestas={alta.respuestas}
       archivos={archivos}
       enviadaEn={alta.enviada_en}
+      servicios={servicios}
     />
   );
 }
