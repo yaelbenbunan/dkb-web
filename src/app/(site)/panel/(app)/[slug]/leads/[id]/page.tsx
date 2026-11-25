@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
-import { getLead, listActividadLead, listUsuarias } from "@/lib/ventas/db";
-import { ORIGEN_LABELS } from "@/lib/ventas/dominio";
+import { buscarMarcaPorLeadOrigen, getLead, listActividadLead, listUsuarias, SQL_FICHAS_AUTO } from "@/lib/ventas/db";
+import { MARCA_DINKBIT_SLUG, ORIGEN_LABELS } from "@/lib/ventas/dominio";
 import { describirActividad } from "@/lib/ventas/historial";
 import { formatoFechaHora, formatoSeguimiento } from "@/lib/ventas/metricas";
 import { esAsignableEnMarca, puedeEliminarLeads } from "@/lib/ventas/rutas";
@@ -14,6 +14,7 @@ import { Asignacion } from "./Asignacion";
 import { DatosLead } from "./DatosLead";
 import { OrigenLead } from "./OrigenLead";
 import { EliminarLead } from "./EliminarLead";
+import { FichaDelLead } from "./FichaDelLead";
 
 export default async function FichaLeadPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -25,6 +26,12 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
   const nombres = Object.fromEntries(usuarias.map((u) => [u.id, u.nombre]));
   // Solo a quien se le puede asignar en esta marca: una clienta no ve nombres de otras marcas.
   const activas = usuarias.filter((u) => esAsignableEnMarca(u, lead.marca_id)).map((u) => ({ id: u.id, nombre: u.nombre }));
+
+  // Ficha de cliente: solo los leads de Dinkbit en Cliente, y solo para el equipo.
+  const ficha =
+    marca.slug === MARCA_DINKBIT_SLUG && lead.fase === "cliente" && !lead.excluido && (usuaria.rol === "admin" || usuaria.rol === "comercial")
+      ? await buscarMarcaPorLeadOrigen(lead.id)
+      : undefined;
 
   return (
     <div>
@@ -53,6 +60,9 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {ficha !== undefined && (
+            <FichaDelLead leadId={lead.id} fichaSlug={ficha && ficha !== "falta_migracion" ? ficha.slug : null} faltaMigracion={ficha === "falta_migracion"} sql={SQL_FICHAS_AUTO} />
+          )}
           <AccionesLead slug={slug} leadId={lead.id} fase={lead.fase} proximoSeguimiento={lead.proximo_seguimiento} proximoSeguimientoHora={lead.proximo_seguimiento_hora ?? null} />
           <section style={tarjeta}>
             <h2 style={titulo}>Historial</h2>

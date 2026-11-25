@@ -138,7 +138,7 @@ export function Tablero({
       } catch {
         res = { ok: false, error: "No se pudo mover. Revisa la conexión y vuelve a intentarlo." };
       }
-      setAviso(res.ok ? { ok: true, mensaje: `«${lead.negocio}» → ${FASE_LABELS[fase]}` } : { ok: false, error: `«${lead.negocio}» no se ha movido: ${res.error}` });
+      setAviso(res.ok ? { ok: true, mensaje: [`«${lead.negocio}» → ${FASE_LABELS[fase]}`, res.mensaje].filter(Boolean).join(". "), enlace: res.enlace } : { ok: false, error: `«${lead.negocio}» no se ha movido: ${res.error}` });
       setEnMarcha((s) => {
         if (!s.has(lead.id)) return s;
         const n = new Set(s);

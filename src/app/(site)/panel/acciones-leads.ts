@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { accesoMarcaAccion } from "@/lib/ventas/auth";
 import { actualizarDatosLead, actualizarExtrasLead, asignarLead, eliminarLeads, getLead, getUsuaria, actualizarLeadWeb } from "@/lib/ventas/db";
 import { esFase, flujoDeMarca, type Fase } from "@/lib/ventas/dominio";
-import type { ResultadoAccion } from "@/lib/ventas/resultado";
+import { resultadoConFicha, type ResultadoAccion } from "@/lib/ventas/resultado";
 import { esAsignableEnMarca, puedeEliminarLeads, type SeccionMarca } from "@/lib/ventas/rutas";
 import {
   anadirNota,
@@ -119,7 +119,7 @@ export async function registrarLlamadaAction(slug: string, leadId: string, _prev
   const res = await registrarLlamada({ usuaria: acceso.usuaria, leadId, llamada: leido.datos });
   if (!res.ok) return res;
   refrescar(slug);
-  return { ok: true, mensaje: "Llamada registrada." };
+  return resultadoConFicha(res, "Llamada registrada.");
 }
 
 export async function muestrasEnviadasAction(slug: string, leadId: string, _prev: ResultadoAccion | null, fd: FormData): Promise<ResultadoAccion> {
@@ -154,7 +154,7 @@ export async function cambiarFaseAction(slug: string, leadId: string, _prev: Res
   const res = await cambiarFaseManual({ usuaria: acceso.usuaria, leadId, cambio: leido.datos });
   if (!res.ok) return res;
   refrescar(slug);
-  return { ok: true, mensaje: "Fase cambiada." };
+  return resultadoConFicha(res, "Fase cambiada.");
 }
 
 /** Tablero: arrastrar una tarjeta o pulsar «→». */
@@ -169,7 +169,7 @@ export async function moverLeadAction(slug: string, leadId: string, fase: string
   const res = await moverLead({ usuaria: acceso.usuaria, leadId, fase });
   if (!res.ok) return res;
   refrescar(slug);
-  return { ok: true };
+  return resultadoConFicha(res);
 }
 
 /** Ficha → «Eliminar lead». Definitivo; solo el equipo (admin y comercial). */

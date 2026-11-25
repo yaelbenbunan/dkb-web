@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { firmarDescargas, getAltaPorMarca, listAltas } from "@/lib/altas/db";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
-import { SQL_FICHAS } from "@/lib/ventas/db";
+import { getMarcaPorSlug, listLeadsClienteSinFicha, SQL_FICHAS } from "@/lib/ventas/db";
+import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
 import { nombreServicio, SERVICIOS } from "@/lib/ventas/proyectos";
 import { DatosAlta } from "../../../_componentes/DatosAlta";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
 import { tarjeta, titulo } from "../../../_componentes/estilos";
-import { ServiciosForm, VincularAlta } from "./FormularioFicha";
+import { ServiciosForm, UnirAlLead, VincularAlta } from "./FormularioFicha";
 
 const aviso = { margin: 0, fontSize: 14, color: "#92400e", background: "#fef3c7", borderRadius: 8, padding: "10px 12px" } as const;
 
@@ -26,6 +27,10 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
     !alta && admin
       ? await listAltas().then((r) => (r.estado === "ok" ? r.altas.filter((a) => a.enviada_en && a.marca_id === null) : []))
       : [];
+  // Un cliente de antes de las fichas automáticas: unirlo a su lead de Dinkbit. Sin la columna, nada.
+  const sinLead = "lead_origen_id" in marca && !marca.lead_origen_id && marca.slug !== MARCA_DINKBIT_SLUG;
+  const dinkbit = sinLead ? await getMarcaPorSlug(MARCA_DINKBIT_SLUG) : null;
+  const leadsLibres = dinkbit ? await listLeadsClienteSinFicha(dinkbit.id) : [];
   const conMigracion = Array.isArray(marca.servicios);
   const servicios = conMigracion ? (marca.servicios as string[]) : [];
 
@@ -47,6 +52,12 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
             <p style={aviso}>Para guardar los servicios falta ejecutar en Supabase {SQL_FICHAS}.</p>
           )}
         </section>
+
+        {leadsLibres.length > 0 && (
+          <section style={tarjeta}>
+            <UnirAlLead marcaId={marca.id} cliente={marca.nombre} leads={leadsLibres.map((l) => ({ id: l.id, negocio: l.negocio }))} />
+          </section>
+        )}
 
         {alta?.enviada_en ? (
           <>

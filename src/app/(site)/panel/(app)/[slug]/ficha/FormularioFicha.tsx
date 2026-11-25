@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { vincularAltaAction } from "../../../acciones-altas";
+import { unirFichaALeadAction } from "../../../acciones-fichas";
 import { guardarServiciosAction } from "../../../acciones-marcas";
 import { Mensaje } from "../../../_componentes/Mensaje";
 import { botonPrimario, botonSecundario } from "../../../_componentes/estilos";
@@ -102,6 +103,46 @@ export function VincularAlta({ marcaId, cliente, altas }: { marcaId: string; cli
           style={{ ...botonSecundario, opacity: pendiente || !elegida ? 0.55 : 1 }}
         >
           Unir a esta ficha
+        </button>
+        <Mensaje resultado={resultado} />
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Para un cliente que ya tenía ficha antes de que se crearan solas: unirla al
+ * lead de Dinkbit del que salió. Plegado, sin nada elegido y con confirmación:
+ * unir el lead equivocado dejaría la ficha atada a otro negocio.
+ */
+export function UnirAlLead({ marcaId, cliente, leads }: { marcaId: string; cliente: string; leads: { id: string; negocio: string }[] }) {
+  const [leadId, setLeadId] = useState("");
+  const [resultado, setResultado] = useState<ResultadoAccion | null>(null);
+  const [pendiente, empezar] = useTransition();
+  const elegido = leads.find((l) => l.id === leadId);
+  return (
+    <details>
+      <summary style={{ cursor: "pointer", fontSize: 14, color: "#475569" }}>¿{cliente} ya era un lead de Dinkbit? Unir al lead</summary>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 14 }}>
+          Lead en Cliente
+          <select value={leadId} onChange={(e) => setLeadId(e.target.value)} style={{ fontSize: 14, padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: 6 }}>
+            <option value="">Elige un lead…</option>
+            {leads.map((l) => (
+              <option key={l.id} value={l.id}>{l.negocio}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          disabled={pendiente || !elegido}
+          onClick={() => {
+            if (!elegido || !window.confirm(`¿Unir la ficha de ${cliente} al lead «${elegido.negocio}»?`)) return;
+            empezar(async () => setResultado(await unirFichaALeadAction(marcaId, elegido.id)));
+          }}
+          style={{ ...botonSecundario, opacity: pendiente || !elegido ? 0.55 : 1 }}
+        >
+          Unir al lead
         </button>
         <Mensaje resultado={resultado} />
       </div>

@@ -424,3 +424,41 @@ describe("origen y archivo del lead", () => {
     expect(m.actualizarLeadWeb).not.toHaveBeenCalled();
   });
 });
+
+describe("avisos de ficha al pasar a cliente", () => {
+  const acceso = () => m.accesoMarcaAccion.mockResolvedValue({ ok: true, usuaria: { id: "u1", rol: "comercial" }, marca: { id: "d1", slug: "dinkbit" } });
+  const fdFase = () => {
+    const f = new FormData();
+    f.set("fase", "cliente");
+    return f;
+  };
+
+  test("moverLeadAction enseña la ficha creada con su enlace", async () => {
+    acceso();
+    m.getLead.mockResolvedValue({ id: "l1", marca_id: "d1" });
+    m.moverLead.mockResolvedValue({ ok: true, ficha: { slug: "acme", nombre: "Acme", creada: true } });
+    expect(await moverLeadAction("dinkbit", "l1", "cliente")).toEqual({
+      ok: true,
+      mensaje: "Se ha creado la ficha de Acme.",
+      enlace: { href: "/panel/acme/ficha", texto: "Ver ficha" },
+    });
+  });
+
+  test("moverLeadAction pasa el aviso si la ficha no se pudo crear", async () => {
+    acceso();
+    m.getLead.mockResolvedValue({ id: "l1", marca_id: "d1" });
+    m.moverLead.mockResolvedValue({ ok: true, aviso: "Puedes reintentarlo desde el lead." });
+    expect(await moverLeadAction("dinkbit", "l1", "cliente")).toEqual({ ok: true, mensaje: "Puedes reintentarlo desde el lead." });
+  });
+
+  test("cambiarFaseAction añade la ficha a «Fase cambiada»", async () => {
+    acceso();
+    m.getLead.mockResolvedValue({ id: "l1", marca_id: "d1" });
+    m.cambiarFaseManual.mockResolvedValue({ ok: true, ficha: { slug: "acme", nombre: "Acme", creada: true } });
+    expect(await cambiarFaseAction("dinkbit", "l1", null, fdFase())).toEqual({
+      ok: true,
+      mensaje: "Fase cambiada. Se ha creado la ficha de Acme.",
+      enlace: { href: "/panel/acme/ficha", texto: "Ver ficha" },
+    });
+  });
+});
