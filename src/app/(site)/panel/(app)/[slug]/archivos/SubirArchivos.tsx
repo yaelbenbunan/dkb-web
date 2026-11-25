@@ -5,25 +5,7 @@ import { useRouter } from "next/navigation";
 import { validarArchivoFicha, type CarpetaFicha } from "@/lib/ventas/archivos-ficha";
 import { confirmarArchivoFichaAction, pedirSubidaFichaAction } from "../../../acciones-fichas";
 import { campo, etiqueta } from "../../../_componentes/estilos";
-
-/** Sube un archivo con la URL firmada (multipart, como supabase-js), con XHR
- *  para enseñar el progreso. Mismo patrón que el formulario del alta. */
-function subir(url: string, archivo: File, alProgresar: (pct: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const cuerpo = new FormData();
-    cuerpo.append("cacheControl", "3600");
-    cuerpo.append("", archivo);
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) alProgresar(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("red"));
-    xhr.send(cuerpo);
-  });
-}
+import { subirConUrlFirmada as subir } from "@/lib/subida-firmada";
 
 interface Item {
   clave: number;

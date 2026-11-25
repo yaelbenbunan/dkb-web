@@ -5,6 +5,7 @@ import { aceptAttr, CAMPOS_ARCHIVO, validarArchivo, type NombreCampoArchivo } fr
 import { CAMPOS_ALTA, SECCIONES_ALTA, cumpleCondicion, leerRespuestasAlta, type CampoAlta, type RespuestasAlta } from "@/lib/altas/preguntas";
 import { borrarBorrador, guardarBorrador, interpretarBorrador, leerBorradorCrudo } from "@/lib/altas/borrador";
 import { enviarAltaAction, pedirSubidaAction, quitarArchivoAction } from "./acciones";
+import { subirConUrlFirmada as subir } from "@/lib/subida-firmada";
 
 export interface ArchivoInicial {
   campo: NombreCampoArchivo;
@@ -41,25 +42,6 @@ function tamanoLegible(bytes: number): string {
 }
 
 const esVisible = cumpleCondicion;
-
-/** Sube un archivo con la URL firmada, como lo hace supabase-js (multipart),
- *  pero con XHR para poder enseñar el progreso de archivos de hasta 50 MB. */
-function subir(url: string, archivo: File, alProgresar: (pct: number) => void): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const cuerpo = new FormData();
-    cuerpo.append("cacheControl", "3600");
-    cuerpo.append("", archivo);
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) alProgresar(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`HTTP ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("red"));
-    xhr.send(cuerpo);
-  });
-}
 
 function Etiqueta({ campo, htmlFor }: { campo: CampoAlta; htmlFor?: string }) {
   const contenido = (
