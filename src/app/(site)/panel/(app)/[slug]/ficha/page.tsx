@@ -2,6 +2,7 @@ import Link from "next/link";
 import { firmarDescargas, getAltaPorMarca, listAltas } from "@/lib/altas/db";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
 import { getLead, getMarcaPorSlug, getUsuaria, listActividadLead, listLeadsClienteSinFicha, SQL_FICHAS, SQL_FICHAS_AUTO } from "@/lib/ventas/db";
+import { firmarDescargasFicha, listArchivosFicha } from "@/lib/ventas/archivos-ficha-db";
 import { getConversacionPorLead } from "@/lib/whatsapp/db";
 import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
 import { nombreServicio, SERVICIOS } from "@/lib/ventas/proyectos";
@@ -9,6 +10,7 @@ import { DatosAlta } from "../../../_componentes/DatosAlta";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
 import { tarjeta, titulo } from "../../../_componentes/estilos";
 import { DelLead } from "./DelLead";
+import { Presupuesto } from "./Presupuesto";
 import { NotasFicha } from "./NotasFicha";
 import { ServiciosForm, UnirAlLead, VincularAlta } from "./FormularioFicha";
 
@@ -52,6 +54,20 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
   // Notas: sin la columna (migración sin ejecutar) no hay editor, solo el aviso.
   const conNotas = "notas_ficha" in marca;
   const editor = marca.notas_ficha_editadas_por ? await getUsuaria(marca.notas_ficha_editadas_por).catch(() => null) : null;
+  // Presupuesto: el PDF marcado en Archivos. Sin migración o ante cualquier fallo, la tarjeta no sale.
+  const presupuesto = await (async () => {
+    try {
+      const l = await listArchivosFicha(marca.id);
+      if (l.estado !== "ok") return null;
+      const pdf = l.archivos.find((a) => a.es_presupuesto) ?? null;
+      if (!pdf) return { nombre: null, ver: null, bajar: null };
+      const [ver, bajar] = await Promise.all([firmarDescargasFicha([pdf], { descargar: false }), firmarDescargasFicha([pdf])]);
+      return { nombre: pdf.nombre, ver: ver.get(pdf.ruta) ?? null, bajar: bajar.get(pdf.ruta) ?? null };
+    } catch (e) {
+      console.error("[ficha] presupuesto:", e);
+      return null;
+    }
+  })();
   const conMigracion = Array.isArray(marca.servicios);
   const servicios = conMigracion ? (marca.servicios as string[]) : [];
 
@@ -59,6 +75,7 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
     <div>
       <MarcaCabecera marca={marca} activa="ficha" rol={usuaria.rol} />
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {presupuesto && <Presupuesto slug={marca.slug} {...presupuesto} />}
         {leadOrigen && <DelLead lead={leadOrigen} llevadoPor={llevadoPor} actividades={actividades} nombres={nombres} conversacionId={delLead?.[2]?.id ?? null} />}
 
         <section style={{ ...tarjeta, display: "flex", flexDirection: "column", gap: 12 }}>

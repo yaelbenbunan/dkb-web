@@ -13,6 +13,8 @@ const m = vi.hoisted(() => ({
   getMarcaPorId: vi.fn(),
   getConversacionPorLead: vi.fn(),
   getAltaPorMarca: vi.fn(),
+  listArchivosFicha: vi.fn(),
+  firmarDescargasFicha: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
@@ -31,6 +33,7 @@ vi.mock("@/lib/ventas/db", () => ({
 }));
 vi.mock("@/lib/whatsapp/db", () => ({ getConversacionPorLead: m.getConversacionPorLead }));
 vi.mock("@/lib/altas/db", () => ({ getAltaPorMarca: m.getAltaPorMarca, firmarDescargas: vi.fn(async () => new Map()), listAltas: vi.fn(async () => ({ estado: "ok", altas: [] })) }));
+vi.mock("@/lib/ventas/archivos-ficha-db", () => ({ listArchivosFicha: m.listArchivosFicha, firmarDescargasFicha: m.firmarDescargasFicha }));
 vi.mock("@/lib/ventas/fichas", () => ({ asegurarFichaDeLead: vi.fn() }));
 vi.mock("@/app/(site)/panel/_componentes/MarcaCabecera", () => ({ MarcaCabecera: () => null }));
 vi.mock("@/app/(site)/panel/_componentes/DatosAlta", () => ({ DatosAlta: () => null }));
@@ -73,6 +76,8 @@ beforeEach(() => {
   m.listActividadLead.mockResolvedValue([1, 2, 3, 4, 5, 6, 7].map(actividad));
   m.getUsuaria.mockImplementation(async (id: string) => ({ id, nombre: id === "u2" ? "Paula" : "Yael" }));
   m.getConversacionPorLead.mockResolvedValue(null);
+  m.listArchivosFicha.mockResolvedValue({ estado: "ok", archivos: [] });
+  m.firmarDescargasFicha.mockResolvedValue(new Map());
 });
 
 describe("ficha: bloque «Del lead»", () => {
@@ -107,6 +112,37 @@ describe("ficha: bloque «Del lead»", () => {
     expect(screen.queryByRole("region", { name: "Del lead" })).not.toBeInTheDocument();
     expect(screen.getByText(/docs\/sql\/2026-11-24-fichas-automaticas\.sql/)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Notas de la ficha" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ficha: presupuesto", () => {
+  const pdf = { id: "f1", ruta: "m1/admin/p.pdf", nombre: "presupuesto.pdf", es_presupuesto: true };
+  test("con presupuesto: iframe con la URL firmada y enlace Descargar", async () => {
+    m.listArchivosFicha.mockResolvedValue({ estado: "ok", archivos: [{ id: "f0", ruta: "x", nombre: "x.png", es_presupuesto: false }, pdf] });
+    m.firmarDescargasFicha.mockImplementation(async (_a: unknown, o?: { descargar?: boolean }) => new Map([[pdf.ruta, o?.descargar === false ? "https://s/ver" : "https://s/bajar"]]));
+    await pintar();
+    const bloque = screen.getByRole("region", { name: "Presupuesto" });
+    const marco = within(bloque).getByTitle("Presupuesto");
+    expect(marco).toHaveAttribute("src", "https://s/ver");
+    expect(marco).toHaveAttribute("height", "720");
+    expect(within(bloque).getByRole("link", { name: /Descargar/ })).toHaveAttribute("href", "https://s/bajar");
+  });
+  test("sin presupuesto: invita a subirlo en Archivos", async () => {
+    await pintar();
+    const bloque = screen.getByRole("region", { name: "Presupuesto" });
+    expect(within(bloque).getByText(/Sube el presupuesto en/)).toBeInTheDocument();
+    expect(within(bloque).getByRole("link", { name: /Archivos/ })).toHaveAttribute("href", "/panel/nubosoft/archivos");
+  });
+  test("sin migración: no aparece la tarjeta", async () => {
+    m.listArchivosFicha.mockResolvedValue({ estado: "falta_migracion" });
+    await pintar();
+    expect(screen.queryByRole("region", { name: "Presupuesto" })).not.toBeInTheDocument();
+  });
+  test("si falla la lectura, la página sigue y no hay tarjeta", async () => {
+    m.listArchivosFicha.mockRejectedValue(new Error("boom"));
+    await pintar();
+    expect(screen.queryByRole("region", { name: "Presupuesto" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Del lead" })).toBeInTheDocument();
   });
 });
 
