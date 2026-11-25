@@ -42,7 +42,7 @@ export const GRUPOS_DINKBIT: readonly Grupo[] = [
  * conexión del número y las secuencias.
  */
 export const GRUPOS_CLIENTE: readonly Grupo[] = [
-  { clave: "ficha", texto: "Ficha", secciones: ["ficha"] },
+  { clave: "ficha", texto: "Ficha", secciones: ["ficha", "archivos"] },
   { clave: "tareas", texto: "Tareas", secciones: ["tareas"] },
   { clave: "leads", texto: "Leads", secciones: ["resumen", "tablero", "leads", "campanas"] },
   { clave: "whatsapp", texto: "WhatsApp", secciones: ["conversaciones", "whatsapp", "secuencias"] },
@@ -51,6 +51,7 @@ export const GRUPOS_CLIENTE: readonly Grupo[] = [
 
 export const TEXTO_SECCION: Readonly<Record<SeccionMarca, string>> = {
   ficha: "Ficha",
+  archivos: "Archivos",
   resumen: "Resumen",
   tablero: "Tablero",
   leads: "Tabla",
@@ -172,7 +173,8 @@ export function ubicacion(pathname: string, marcas: readonly { slug: string; nom
   const seccion: SeccionMarca = segunda && Object.hasOwn(TEXTO_SECCION, segunda) ? (segunda as SeccionMarca) : "resumen";
   if (esMarcaPropia(primera) && seccion === "condiciones") return { espacio: "ajustes", menu: "dinkbit:ajustes", migas: ["Ajustes", "Dinkbit"] };
   const grupo = grupoDeSeccion(primera, seccion) ?? gruposDe(primera)[0];
-  const detalle = grupo.secciones.length > 1 ? [grupo.texto, TEXTO_SECCION[seccion]] : [grupo.texto];
+  // «Ficha › Ficha» no: si la sección se llama como el grupo, basta el grupo.
+  const detalle = grupo.secciones.length > 1 && TEXTO_SECCION[seccion] !== grupo.texto ? [grupo.texto, TEXTO_SECCION[seccion]] : [grupo.texto];
   if (esMarcaPropia(primera)) return { espacio: "dinkbit", menu: `dinkbit:${grupo.clave}`, migas: ["Dinkbit", ...detalle] };
   const nombre = marcas.find((m) => m.slug === primera)?.nombre ?? primera;
   return { espacio: "clientes", menu: `cliente:${primera}`, migas: ["Clientes", nombre, ...detalle] };

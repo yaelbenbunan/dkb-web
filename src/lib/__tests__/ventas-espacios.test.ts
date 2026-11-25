@@ -32,6 +32,7 @@ describe("grupoDeSeccion", () => {
   });
   test("un cliente: Ficha, Tareas, Leads, WhatsApp e Integraciones", () => {
     expect(grupoDeSeccion("hydrup", "ficha")?.clave).toBe("ficha");
+    expect(grupoDeSeccion("hydrup", "archivos")?.clave).toBe("ficha");
     expect(grupoDeSeccion("hydrup", "tareas")?.clave).toBe("tareas");
     expect(grupoDeSeccion("hydrup", "campanas")?.clave).toBe("leads");
     expect(grupoDeSeccion("hydrup", "secuencias")?.clave).toBe("whatsapp");
@@ -59,7 +60,13 @@ describe("cabeceraMarca", () => {
   });
 
   test("un grupo de una sola sección no lleva segundo nivel", () => {
-    expect(cabeceraMarca({ ...base, slug: "hydrup", rol: "comercial", activa: "ficha" }).secciones).toEqual([]);
+    expect(cabeceraMarca({ ...base, slug: "hydrup", rol: "comercial", activa: "tareas" }).secciones).toEqual([]);
+  });
+
+  test("Ficha lleva debajo Ficha y Archivos", () => {
+    expect(cabeceraMarca({ ...base, slug: "hydrup", rol: "comercial", activa: "archivos" }).secciones).toEqual(["ficha", "archivos"]);
+    expect(cabeceraMarca({ ...base, slug: "hydrup", rol: "admin", activa: "ficha" }).secciones).toEqual(["ficha", "archivos"]);
+    expect(rutaSeccion("hydrup", "archivos")).toBe("/panel/hydrup/archivos");
   });
 
   test("cada grupo lleva a su primera sección visible", () => {
@@ -87,6 +94,8 @@ describe("cabeceraMarca", () => {
   test("la clienta: sin Ficha ni Integraciones, y solo sus secciones", () => {
     const c = cabeceraMarca({ ...base, slug: "hydrup", rol: "cliente", activa: "conversaciones" });
     expect(claves(c)).toEqual(["tareas", "leads", "whatsapp"]);
+    // Ni la Ficha ni sus Archivos: abrir /archivos no le da ninguna pestaña de ese grupo.
+    expect(cabeceraMarca({ ...base, slug: "hydrup", rol: "cliente", activa: "archivos" }).secciones).toEqual([]);
     expect(c.secciones).toEqual(["conversaciones", "whatsapp"]);
     expect(cabeceraMarca({ ...base, slug: "hydrup", rol: "cliente", activa: "resumen" }).secciones).toEqual(["resumen", "tablero", "leads"]);
   });
@@ -175,6 +184,7 @@ describe("ubicacion", () => {
   test("clientes: la lista y la carpeta de cada uno", () => {
     expect(ubicacion("/panel/clientes", marcas)).toEqual({ espacio: "clientes", menu: "clientes", migas: ["Clientes", "Todos"] });
     expect(ubicacion("/panel/hydrup/ficha", marcas)).toEqual({ espacio: "clientes", menu: "cliente:hydrup", migas: ["Clientes", "Hydrup", "Ficha"] });
+    expect(ubicacion("/panel/hydrup/archivos", marcas)).toEqual({ espacio: "clientes", menu: "cliente:hydrup", migas: ["Clientes", "Hydrup", "Ficha", "Archivos"] });
     expect(ubicacion("/panel/hydrup", marcas).migas).toEqual(["Clientes", "Hydrup", "Leads", "Resumen"]);
     expect(ubicacion("/panel/hydrup/whatsapp", marcas).migas).toEqual(["Clientes", "Hydrup", "WhatsApp", "Conexión"]);
     expect(ubicacion("/panel/hydrup/condiciones", marcas).migas).toEqual(["Clientes", "Hydrup", "Integraciones"]);

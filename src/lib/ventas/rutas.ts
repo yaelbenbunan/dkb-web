@@ -55,6 +55,7 @@ export function esAsignableEnMarca(usuaria: { rol: string; activa: boolean; marc
 
 export type SeccionMarca =
   | "ficha"
+  | "archivos"
   | "resumen"
   | "tablero"
   | "leads"
@@ -66,7 +67,8 @@ export type SeccionMarca =
   | "prospeccion"
   | "whatsapp";
 
-/** Lo único que ve una usuaria con rol «cliente», y solo en su marca. */
+/** Lo único que ve una usuaria con rol «cliente», y solo en su marca. Ni la
+ *  Ficha ni sus Archivos (contratos, presupuesto): son solo del equipo. */
 export const SECCIONES_CLIENTE: readonly SeccionMarca[] = ["resumen", "tablero", "leads", "tareas", "conversaciones", "whatsapp"];
 
 /** Roles ligados a una sola marca, con las únicas secciones que pueden abrir en ella. */

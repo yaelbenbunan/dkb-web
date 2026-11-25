@@ -54,8 +54,16 @@ export async function listArchivosFicha(marcaId: string): Promise<ListaArchivosF
   );
 }
 
-export async function registrarArchivoFicha(a: Omit<ArchivoFicha, "id" | "created_at">): Promise<Escritura> {
-  return escribir(await sb().from(TABLA).insert(a), "registrarArchivoFicha");
+/** Guarda la fila de un archivo ya subido y devuelve su id (para marcarlo como presupuesto). */
+export async function registrarArchivoFicha(
+  a: Omit<ArchivoFicha, "id" | "created_at">,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const r = await sb().from(TABLA).insert(a).select("id").single();
+  const e = escribir(r, "registrarArchivoFicha");
+  if (!e.ok) return e;
+  const id = (r.data as { id?: string } | null)?.id;
+  if (!id) return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
+  return { ok: true, id };
 }
 
 export async function borrarArchivoFicha(id: string, marcaId: string): Promise<Escritura> {
@@ -70,7 +78,12 @@ export async function marcarPresupuesto(id: string | null, marcaId: string): Pro
   const quitar = await sb().from(TABLA).update({ es_presupuesto: false }).eq("marca_id", marcaId).eq("es_presupuesto", true);
   const e = escribir(quitar, "marcarPresupuesto (quitar)");
   if (!e.ok || id === null) return e;
-  return escribir(await sb().from(TABLA).update({ es_presupuesto: true }).eq("id", id).eq("marca_id", marcaId), "marcarPresupuesto");
+  const marcar = await sb().from(TABLA).update({ es_presupuesto: true }).eq("id", id).eq("marca_id", marcaId).select("id");
+  const m = escribir(marcar, "marcarPresupuesto");
+  if (!m.ok) return m;
+  // Un id de otra marca (o que ya no existe) no marca nada: eso no es «hecho».
+  if (!Array.isArray(marcar.data) || marcar.data.length === 0) return { ok: false, error: "Archivo no encontrado." };
+  return { ok: true };
 }
 
 /* Storage ------------------------------------------------------------------- */

@@ -36,7 +36,7 @@ vi.mock("@/lib/supabase-admin", () => ({
 
 import { crearAlta, guardarEdicionEquipo, setServiciosAlta } from "@/lib/altas/db";
 import { crearMarcaDesdeLead, getMarcaPorLeadOrigen, listLeadsClienteSinFicha, setNotasFicha, unirMarcaALead, SQL_FICHAS_AUTO } from "@/lib/ventas/db";
-import { firmarDescargasFicha, marcarPresupuesto } from "@/lib/ventas/archivos-ficha-db";
+import { firmarDescargasFicha, marcarPresupuesto, registrarArchivoFicha } from "@/lib/ventas/archivos-ficha-db";
 
 beforeEach(() => {
   s.respuestas = [];
@@ -162,10 +162,32 @@ describe("altas", () => {
 
 describe("archivos de ficha", () => {
   test("marcarPresupuesto quita el anterior y marca el nuevo", async () => {
-    s.respuestas = [{ error: null }, { error: null }];
+    s.respuestas = [{ error: null }, { data: [{ id: "f1" }], error: null }];
     expect(await marcarPresupuesto("f1", "m1")).toEqual({ ok: true });
     expect(s.consultas[0].valores).toEqual({ es_presupuesto: false });
     expect(s.consultas[1].valores).toEqual({ es_presupuesto: true });
+  });
+
+  test("marcarPresupuesto: si no se marcó ninguna fila (otra marca o no existe), es un error", async () => {
+    s.respuestas = [{ error: null }, { data: [], error: null }];
+    expect(await marcarPresupuesto("f-ajeno", "m1")).toMatchObject({ ok: false });
+    expect(s.consultas[1].filtros).toEqual([
+      ["eq", "id", "f-ajeno"],
+      ["eq", "marca_id", "m1"],
+    ]);
+  });
+
+  test("registrarArchivoFicha devuelve el id de la fila nueva", async () => {
+    s.respuestas = [{ data: { id: "f9" }, error: null }];
+    const fila = { marca_id: "m1", carpeta: "admin" as const, nombre: "a.pdf", ruta: "r", bytes: 1, tipo_mime: "application/pdf", es_presupuesto: false, subido_por: "u1" };
+    expect(await registrarArchivoFicha(fila)).toEqual({ ok: true, id: "f9" });
+    expect(s.consultas[0]).toMatchObject({ op: "insert", valores: fila });
+  });
+
+  test("registrarArchivoFicha: sin la tabla, avisa del SQL que falta", async () => {
+    s.respuestas = [{ data: null, error: { code: "42P01", message: "no existe" } }];
+    const r = await registrarArchivoFicha({ marca_id: "m1", carpeta: "admin", nombre: "a", ruta: "r", bytes: 1, tipo_mime: "", es_presupuesto: false, subido_por: null });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining(SQL_FICHAS_AUTO) });
   });
 
   test("marcarPresupuesto(null) solo quita", async () => {

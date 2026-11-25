@@ -64,6 +64,7 @@ describe("evaluarAccesoMarca", () => {
       expect(evaluarAccesoMarca(u, "m2", "tareas")).toBe("ok");
       expect(evaluarAccesoMarca(u, "m2", "campanas")).toBe("ok");
       expect(evaluarAccesoMarca(u, "m1", "prospeccion")).toBe("ok");
+      expect(evaluarAccesoMarca(u, "m2", "archivos")).toBe("ok");
     }
   });
 
@@ -71,7 +72,7 @@ describe("evaluarAccesoMarca", () => {
     for (const s of ["resumen", "tablero", "leads", "tareas", "conversaciones", "whatsapp"] as const) {
       expect(evaluarAccesoMarca(cliente, "m1", s)).toBe("ok");
     }
-    for (const s of ["secuencias", "condiciones", "campanas", "prospeccion"] as const) {
+    for (const s of ["secuencias", "condiciones", "campanas", "prospeccion", "ficha", "archivos"] as const) {
       expect(evaluarAccesoMarca(cliente, "m1", s)).toBe("permiso");
     }
   });
@@ -138,7 +139,7 @@ describe("rol «agente» (solo conversaciones)", () => {
 
   test("solo entra en Conversaciones de su marca", () => {
     expect(evaluarAccesoMarca(agente, "m1", "conversaciones")).toBe("ok");
-    for (const s of ["resumen", "tablero", "leads", "tareas", "secuencias", "condiciones", "campanas", "prospeccion"] as const) {
+    for (const s of ["resumen", "tablero", "leads", "tareas", "secuencias", "condiciones", "campanas", "prospeccion", "archivos"] as const) {
       expect(evaluarAccesoMarca(agente, "m1", s)).toBe("permiso");
     }
   });
