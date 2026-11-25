@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { vincularAltaAction } from "../../../acciones-altas";
+import { crearAltaDesdeFichaAction, vincularAltaAction } from "../../../acciones-altas";
 import { unirFichaALeadAction } from "../../../acciones-fichas";
 import { guardarServiciosAction } from "../../../acciones-marcas";
 import { Mensaje } from "../../../_componentes/Mensaje";
 import { botonPrimario, botonSecundario } from "../../../_componentes/estilos";
+import { CopiarEnlace } from "../../altas/CopiarEnlace";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 
 /** Los servicios contratados: de ellos salen las plantillas de la pestaña Tareas. */
@@ -147,5 +148,32 @@ export function UnirAlLead({ marcaId, cliente, leads }: { marcaId: string; clien
         <Mensaje resultado={resultado} />
       </div>
     </details>
+  );
+}
+
+/** «Crear alta» para un cliente sin alta: nace unida a la ficha y enseña su enlace para copiarlo. */
+export function CrearAlta({ marcaId }: { marcaId: string }) {
+  const [resultado, setResultado] = useState<ResultadoAccion | null>(null);
+  const [pendiente, empezar] = useTransition();
+  if (resultado?.ok && resultado.enlace) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <p role="status" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: "#16a34a" }}>{resultado.mensaje}</p>
+        <CopiarEnlace enlace={resultado.enlace.href} />
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      <button
+        type="button"
+        disabled={pendiente}
+        onClick={() => empezar(async () => setResultado(await crearAltaDesdeFichaAction(marcaId)))}
+        style={{ ...botonPrimario, opacity: pendiente ? 0.6 : 1 }}
+      >
+        {pendiente ? "Creando…" : "Crear alta"}
+      </button>
+      <Mensaje resultado={resultado} />
+    </div>
   );
 }

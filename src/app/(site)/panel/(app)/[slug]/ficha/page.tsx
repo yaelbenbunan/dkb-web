@@ -12,7 +12,9 @@ import { tarjeta, titulo } from "../../../_componentes/estilos";
 import { DelLead } from "./DelLead";
 import { Presupuesto } from "./Presupuesto";
 import { NotasFicha } from "./NotasFicha";
-import { ServiciosForm, UnirAlLead, VincularAlta } from "./FormularioFicha";
+import { CrearAlta, ServiciosForm, UnirAlLead, VincularAlta } from "./FormularioFicha";
+import { CopiarEnlace } from "../../altas/CopiarEnlace";
+import { enlaceAlta } from "@/lib/altas/token";
 
 /** «24/11», en hora de Madrid. */
 const diaMes = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit" }).format(new Date(iso));
@@ -119,14 +121,10 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
             <p style={{ margin: 0, fontSize: 14, color: "#475569" }}>
               {alta
                 ? "El cliente aún no ha enviado su alta: cuando lo haga, aquí saldrán sus datos fiscales, logos y archivos."
-                : "Este cliente no tiene alta: sus datos fiscales, logos y archivos saldrán aquí cuando la envíe."}
-              {admin && !alta && (
-                <>
-                  {" "}
-                  Puedes crearle una en <Link href="/panel/altas" style={{ color: "#187bef" }}>Altas</Link>.
-                </>
-              )}
+                : "Este cliente no tiene alta. Créala y mándale el enlace: sus datos fiscales, logos y archivos saldrán aquí cuando la envíe."}
             </p>
+            {alta?.activa && <CopiarEnlace enlace={enlaceAlta(alta.token)} />}
+            {!alta && <CrearAlta marcaId={marca.id} />}
             {sinFicha.length > 0 && <VincularAlta marcaId={marca.id} cliente={marca.nombre} altas={sinFicha.map((a) => ({ id: a.id, cliente: a.cliente }))} />}
           </section>
         )}

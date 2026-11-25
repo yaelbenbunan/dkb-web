@@ -14,7 +14,9 @@ const m = vi.hoisted(() => ({
   modificarPendientes: vi.fn(),
   avisarAltaEnviada: vi.fn(),
   revalidatePath: vi.fn(),
+  getMarcaPorId: vi.fn(),
 }));
+vi.mock("@/lib/ventas/db", async (original) => ({ ...(await original<typeof import("@/lib/ventas/db")>()), getMarcaPorId: m.getMarcaPorId }));
 vi.mock("@/lib/ventas/auth", () => ({ requireUsuaria: m.requireUsuaria }));
 vi.mock("@/lib/altas/db", () => ({
   getAltaPorToken: m.getAltaPorToken,
@@ -208,16 +210,62 @@ describe("enviarAltaAction", () => {
   });
 });
 
+describe("sección Web según los servicios (manda el servidor)", () => {
+  const RUTA_VECTORIAL = `${ALTA_ID}/web/${UUID}-logo.svg`;
+
+  test("sin el servicio web: descarta sus respuestas aunque el navegador las mande", async () => {
+    m.getAltaPorToken.mockResolvedValue(alta({ servicios: [] }));
+    expect(await enviarAltaAction(TOKEN, { ...respuestas(), dominio: "nubosoft.es", email_avisos_leads: "no-es-email" }, [LOGO])).toEqual({ ok: true });
+    const envio = m.guardarEnvioAlta.mock.calls[0][1];
+    expect(envio.respuestas).not.toHaveProperty("dominio");
+    expect(envio.respuestas).not.toHaveProperty("email_avisos_leads");
+  });
+
+  test("con web en el alta: guarda y valida la sección", async () => {
+    m.getAltaPorToken.mockResolvedValue(alta({ servicios: ["web"] }));
+    expect(await enviarAltaAction(TOKEN, { ...respuestas(), dominio: "nubosoft.es" }, [LOGO])).toEqual({ ok: true });
+    expect(m.guardarEnvioAlta.mock.calls[0][1].respuestas).toMatchObject({ dominio: "nubosoft.es" });
+    expect(await enviarAltaAction(TOKEN, { ...respuestas(), email_avisos_leads: "x" }, [LOGO])).toMatchObject({ ok: false, error: expect.stringMatching(/email/i) });
+  });
+
+  test("unida a una ficha con servicios: mandan los de la ficha", async () => {
+    m.getAltaPorToken.mockResolvedValue(alta({ servicios: ["web"], marca_id: "m1" }));
+    m.getMarcaPorId.mockResolvedValue({ id: "m1", servicios: ["rrss"] });
+    expect(await enviarAltaAction(TOKEN, { ...respuestas(), dominio: "nubosoft.es" }, [LOGO])).toEqual({ ok: true });
+    expect(m.getMarcaPorId).toHaveBeenCalledWith("m1");
+    expect(m.guardarEnvioAlta.mock.calls[0][1].respuestas).not.toHaveProperty("dominio");
+  });
+
+  test("archivos de la sección Web: solo se firman y se aceptan si la sección se ve", async () => {
+    const pedir = () => pedirSubidaAction(TOKEN, { campo: "logo_vectorial", nombre: "logo.svg", tamano: 10, tipo: "image/svg+xml" });
+    m.getAltaPorToken.mockResolvedValue(alta({ servicios: [] }));
+    expect((await pedir()).ok).toBe(false);
+    expect((await enviarAltaAction(TOKEN, respuestas(), [LOGO, { campo: "logo_vectorial", ruta: RUTA_VECTORIAL, nombre: "v.svg" }])).ok).toBe(false);
+    expect(m.firmarSubida).not.toHaveBeenCalled();
+    expect(m.guardarEnvioAlta).not.toHaveBeenCalled();
+    m.getAltaPorToken.mockResolvedValue(alta({ servicios: ["web"] }));
+    expect((await pedir()).ok).toBe(true);
+    expect(m.firmarSubida.mock.calls[0][0]).toMatch(new RegExp(`^${ALTA_ID}/web/`));
+    expect((await enviarAltaAction(TOKEN, respuestas(), [LOGO, { campo: "logo_vectorial", ruta: RUTA_VECTORIAL, nombre: "v.svg" }])).ok).toBe(true);
+  });
+
+  test("sin la columna de servicios (migración pendiente): el formulario funciona como antes", async () => {
+    m.getAltaPorToken.mockResolvedValue(alta());
+    expect(await enviarAltaAction(TOKEN, respuestas(), [LOGO])).toEqual({ ok: true });
+  });
+});
+
 describe("acciones del panel", () => {
   const ADMIN = { id: "u-admin", rol: "admin", activa: true };
 
-  test("exigen admin: si se deniega no tocan nada", async () => {
+  test("exigen ser del equipo: si se deniega no tocan nada", async () => {
     m.requireUsuaria.mockRejectedValue(new Error("NEXT_REDIRECT"));
     const fd = new FormData();
     fd.set("cliente", "Nubosoft");
     await expect(crearAltaAction(null, fd)).rejects.toThrow();
     await expect(setAltaActivaAction(ALTA_ID, false)).rejects.toThrow();
-    expect(m.requireUsuaria).toHaveBeenCalledWith("admin");
+    expect(m.requireUsuaria).toHaveBeenCalledWith("equipo");
+    expect(m.requireUsuaria).not.toHaveBeenCalledWith("admin");
     expect(m.crearAlta).not.toHaveBeenCalled();
     expect(m.setAltaActiva).not.toHaveBeenCalled();
   });
@@ -230,6 +278,18 @@ describe("acciones del panel", () => {
     const r = await crearAltaAction(null, fd);
     expect(r.ok).toBe(true);
     expect(m.crearAlta).toHaveBeenCalledWith({ cliente: "Nubosoft", token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), creadaPor: "u-admin" });
+  });
+
+  test("una comercial también crea altas, con los servicios marcados (solo claves reales)", async () => {
+    m.requireUsuaria.mockResolvedValue({ id: "u-com", rol: "comercial", activa: true });
+    m.crearAlta.mockResolvedValue({ ok: true, id: ALTA_ID });
+    const fd = new FormData();
+    fd.set("cliente", "Nubosoft");
+    fd.append("servicios", "rrss");
+    fd.append("servicios", "inventado");
+    fd.append("servicios", "web");
+    expect((await crearAltaAction(null, fd)).ok).toBe(true);
+    expect(m.crearAlta).toHaveBeenCalledWith({ cliente: "Nubosoft", token: expect.any(String), creadaPor: "u-com", servicios: ["web", "rrss"] });
   });
 
   test("sin nombre de cliente o demasiado largo: error", async () => {

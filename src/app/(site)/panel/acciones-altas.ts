@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { crearAlta, getAltaPorId, setAltaActiva, vincularAltaMarca } from "@/lib/altas/db";
-import { generarTokenAlta } from "@/lib/altas/token";
+import { crearAlta, getAltaPorId, getAltaPorMarca, listAltas, setAltaActiva, vincularAltaMarca, type AltaCliente } from "@/lib/altas/db";
+import { enlaceAlta, generarTokenAlta } from "@/lib/altas/token";
 import { requireUsuaria } from "@/lib/ventas/auth";
-import { crearMarca, getMarcaPorId, listMarcas } from "@/lib/ventas/db";
+import { crearMarca, getMarcaPorId, listMarcas, setServiciosMarca, type Marca } from "@/lib/ventas/db";
+import { slugify } from "@/lib/ventas/dominio";
+import { limpiarServicios } from "@/lib/ventas/proyectos";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 import { slugLibre } from "@/lib/ventas/validacion";
 import { anclarAlCrear } from "@/lib/ventas/anclaje";
@@ -13,19 +15,34 @@ import { anclarAlCrear } from "@/lib/ventas/anclaje";
 const RUTA = "/panel/altas";
 const MAX_CLIENTE = 120;
 
+const serviciosDe = (v: unknown): string[] => limpiarServicios(Array.isArray(v) ? v : []);
+
+/**
+ * Si la ficha aún no tiene servicios, le pasa los del alta. Sin la columna en
+ * la ficha (migración pendiente) no se toca. Un fallo aquí no deshace la unión.
+ */
+async function copiarServiciosAFicha(alta: AltaCliente, marca: Pick<Marca, "id" | "servicios">): Promise<void> {
+  const delAlta = serviciosDe(alta.servicios);
+  if (!delAlta.length || !Array.isArray(marca.servicios) || serviciosDe(marca.servicios).length) return;
+  const r = await setServiciosMarca(marca.id, delAlta);
+  if (!r.ok) console.error("[altas] no se pudieron copiar los servicios a la ficha:", r.error);
+}
+
 export async function crearAltaAction(_prev: ResultadoAccion | null, fd: FormData): Promise<ResultadoAccion> {
-  const admin = await requireUsuaria("admin");
+  const usuaria = await requireUsuaria("equipo");
   const cliente = String(fd.get("cliente") ?? "").replace(/\s+/g, " ").trim();
   if (!cliente) return { ok: false, error: "Escribe el nombre del cliente." };
   if (cliente.length > MAX_CLIENTE) return { ok: false, error: `El nombre del cliente es demasiado largo (máximo ${MAX_CLIENTE} caracteres).` };
-  const res = await crearAlta({ cliente, token: generarTokenAlta(), creadaPor: admin.id });
+  const servicios = serviciosDe(fd.getAll("servicios"));
+  // Sin servicios marcados no se manda la columna: así funciona aunque falte la migración.
+  const res = await crearAlta({ cliente, token: generarTokenAlta(), creadaPor: usuaria.id, ...(servicios.length ? { servicios } : {}) });
   if (!res.ok) return res;
   revalidatePath(RUTA);
   return { ok: true, mensaje: `Alta creada para ${cliente}. Copia su enlace en la lista y envíaselo.` };
 }
 
 export async function setAltaActivaAction(id: string, activa: boolean): Promise<ResultadoAccion> {
-  await requireUsuaria("admin");
+  await requireUsuaria("equipo");
   // Las server actions se pueden llamar a mano: no te fíes del tipo.
   if (typeof activa !== "boolean") return { ok: false, error: "Valor no válido." };
   if (!(await getAltaPorId(id))) return { ok: false, error: "Alta no encontrada." };
@@ -37,11 +54,46 @@ export async function setAltaActivaAction(id: string, activa: boolean): Promise<
 }
 
 /**
- * «Crear ficha de cliente» desde un alta enviada: crea el cliente con el
- * nombre del alta, los une y abre su ficha, donde ya sale todo lo que rellenó.
+ * «Crear alta» desde la ficha de un cliente que no tiene: nace unida a la
+ * ficha, con su nombre y sus servicios, y devuelve el enlace para copiarlo.
  */
-export async function crearFichaDesdeAltaAction(altaId: string): Promise<ResultadoAccion> {
-  const admin = await requireUsuaria("admin");
+export async function crearAltaDesdeFichaAction(marcaId: string): Promise<ResultadoAccion> {
+  const usuaria = await requireUsuaria("equipo");
+  const marca = typeof marcaId === "string" ? await getMarcaPorId(marcaId) : null;
+  if (!marca) return { ok: false, error: "Cliente no encontrado." };
+  if (await getAltaPorMarca(marca.id)) return { ok: false, error: "Este cliente ya tiene alta." };
+  const servicios = serviciosDe(marca.servicios);
+  const token = generarTokenAlta();
+  const res = await crearAlta({
+    cliente: marca.nombre.slice(0, MAX_CLIENTE),
+    token,
+    creadaPor: usuaria.id,
+    marcaId: marca.id,
+    ...(servicios.length ? { servicios } : {}),
+  });
+  if (!res.ok) return res;
+  revalidatePath(`/panel/${marca.slug}/ficha`);
+  revalidatePath(RUTA);
+  return { ok: true, mensaje: `Alta creada. Copia el enlace y envíaselo a ${marca.nombre}.`, enlace: { href: enlaceAlta(token), texto: "Abrir el alta" } };
+}
+
+/** Nombres parecidos: el slug de uno contiene al del otro (y no es un trozo de nada). */
+function nombresParecidos(a: string, b: string): boolean {
+  const x = slugify(a);
+  const y = slugify(b);
+  if (x.length < 3 || y.length < 3) return x === y && x !== "";
+  return x.includes(y) || y.includes(x);
+}
+
+/**
+ * «Crear ficha de cliente» desde un alta enviada: crea el cliente con el
+ * nombre del alta, le pasa sus servicios, los une y abre su ficha, donde ya
+ * sale todo lo que rellenó. Si ya hay fichas sin alta con un nombre parecido,
+ * antes las devuelve (`parecidas`) para unir a una de ellas; con `forzar`,
+ * crea otra igualmente.
+ */
+export async function crearFichaDesdeAltaAction(altaId: string, opciones?: { forzar?: boolean }): Promise<ResultadoAccion> {
+  const usuaria = await requireUsuaria("equipo");
   const alta = await getAltaPorId(altaId);
   if (!alta) return { ok: false, error: "Alta no encontrada." };
   if (!alta.enviada_en) return { ok: false, error: "El cliente aún no ha enviado el formulario." };
@@ -49,26 +101,42 @@ export async function crearFichaDesdeAltaAction(altaId: string): Promise<Resulta
   if (!("marca_id" in alta)) return { ok: false, error: "Falta ejecutar en Supabase docs/sql/2026-11-18-panel-fichas-clientes.sql." };
   if (alta.marca_id) return { ok: false, error: "Esta alta ya tiene ficha de cliente." };
 
+  const marcas = await listMarcas();
+  if (opciones?.forzar !== true) {
+    const lista = await listAltas();
+    const conAlta = new Set(lista.estado === "ok" ? lista.altas.map((a) => a.marca_id).filter(Boolean) : []);
+    const parecidas = marcas
+      .filter((m) => !conAlta.has(m.id) && nombresParecidos(m.nombre ?? m.slug, alta.cliente))
+      .map((m) => ({ id: m.id, nombre: m.nombre }));
+    if (parecidas.length) {
+      return { ok: false, error: "Ya hay fichas sin alta con un nombre parecido. ¿Es alguna de estas?", parecidas };
+    }
+  }
+
   const nombre = alta.cliente.slice(0, 80);
-  const slug = slugLibre(nombre, (await listMarcas()).map((m) => m.slug));
+  const slug = slugLibre(nombre, marcas.map((m) => m.slug));
   const creada = await crearMarca({ nombre, slug });
   if (!creada.ok) return creada;
   const unida = await vincularAltaMarca(alta.id, creada.marca.id);
   if (!unida.ok) return { ok: false, error: `Se creó el cliente «${nombre}», pero no se pudo unir al alta: ${unida.error}` };
-  await anclarAlCrear(admin, creada.marca.id);
+  // La ficha recién creada no tiene servicios: pasan los del alta.
+  await copiarServiciosAFicha(alta, { id: creada.marca.id, servicios: [] });
+  await anclarAlCrear(usuaria, creada.marca.id);
   revalidatePath("/panel", "layout");
   redirect(`/panel/${creada.marca.slug}/ficha`);
 }
 
 /** Une un alta ya enviada a un cliente que existía antes (sin pasar por «Crear ficha»). */
 export async function vincularAltaAction(marcaId: string, altaId: string): Promise<ResultadoAccion> {
-  await requireUsuaria("admin");
+  await requireUsuaria("equipo");
   const [alta, marca] = await Promise.all([getAltaPorId(altaId), typeof marcaId === "string" ? getMarcaPorId(marcaId) : null]);
   if (!alta || !marca) return { ok: false, error: "Alta o cliente no encontrado." };
   if (!alta.enviada_en) return { ok: false, error: "El cliente aún no ha enviado ese formulario." };
   const res = await vincularAltaMarca(alta.id, marca.id);
   if (!res.ok) return res;
+  await copiarServiciosAFicha(alta, marca);
   revalidatePath(`/panel/${marca.slug}/ficha`);
   revalidatePath(RUTA);
-  return { ok: true, mensaje: "Alta unida a la ficha." };
+  revalidatePath(`${RUTA}/${alta.id}`);
+  return { ok: true, mensaje: "Alta unida a la ficha.", enlace: { href: `/panel/${marca.slug}/ficha`, texto: "Ver ficha" } };
 }

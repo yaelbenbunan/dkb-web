@@ -37,7 +37,7 @@ vi.mock("@/lib/ventas/archivos-ficha-db", () => ({ listArchivosFicha: m.listArch
 vi.mock("@/lib/ventas/fichas", () => ({ asegurarFichaDeLead: vi.fn() }));
 vi.mock("@/app/(site)/panel/_componentes/MarcaCabecera", () => ({ MarcaCabecera: () => null }));
 vi.mock("@/app/(site)/panel/_componentes/DatosAlta", () => ({ DatosAlta: () => null }));
-vi.mock("@/app/(site)/panel/acciones-altas", () => ({ vincularAltaAction: vi.fn() }));
+vi.mock("@/app/(site)/panel/acciones-altas", () => ({ vincularAltaAction: vi.fn(), crearAltaDesdeFichaAction: vi.fn() }));
 vi.mock("@/app/(site)/panel/acciones-marcas", () => ({ guardarServiciosAction: vi.fn() }));
 
 import FichaPage from "@/app/(site)/panel/(app)/[slug]/ficha/page";
@@ -143,6 +143,19 @@ describe("ficha: presupuesto", () => {
     await pintar();
     expect(screen.queryByRole("region", { name: "Presupuesto" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Del lead" })).toBeInTheDocument();
+  });
+});
+
+describe("ficha: alta", () => {
+  test("sin alta: botón «Crear alta»", async () => {
+    await pintar();
+    expect(screen.getByRole("button", { name: "Crear alta" })).toBeInTheDocument();
+  });
+  test("con un alta sin enviar y activa: su enlace para copiar, sin «Crear alta»", async () => {
+    m.getAltaPorMarca.mockResolvedValue({ id: "a1", token: "T".repeat(43), activa: true, enviada_en: null, respuestas: {}, archivos: [] });
+    await pintar();
+    expect(screen.queryByRole("button", { name: "Crear alta" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Enlace del alta")).toHaveValue(`https://www.dinkbit.es/alta/${"T".repeat(43)}`);
   });
 });
 

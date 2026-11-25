@@ -13,6 +13,9 @@ const m = vi.hoisted(() => ({
   getAltaPorId: vi.fn(),
   vincularAltaMarca: vi.fn(),
   revalidatePath: vi.fn(),
+  listAltas: vi.fn(),
+  getAltaPorMarca: vi.fn(),
+  crearAlta: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -44,11 +47,13 @@ vi.mock("@/lib/ventas/db", () => ({
 vi.mock("@/lib/altas/db", () => ({
   getAltaPorId: m.getAltaPorId,
   vincularAltaMarca: m.vincularAltaMarca,
-  crearAlta: vi.fn(),
+  listAltas: m.listAltas,
+  getAltaPorMarca: m.getAltaPorMarca,
+  crearAlta: m.crearAlta,
   setAltaActiva: vi.fn(),
 }));
 
-import { crearFichaDesdeAltaAction, vincularAltaAction } from "@/app/(site)/panel/acciones-altas";
+import { crearAltaDesdeFichaAction, crearFichaDesdeAltaAction, vincularAltaAction } from "@/app/(site)/panel/acciones-altas";
 import { alternarAncladoAction, guardarServiciosAction } from "@/app/(site)/panel/acciones-marcas";
 import { crearTareasPlantillaAction } from "@/app/(site)/panel/acciones-tareas";
 
@@ -72,6 +77,8 @@ beforeEach(() => {
   m.setClientesAnclados.mockResolvedValue({ ok: true });
   m.setServiciosMarca.mockResolvedValue({ ok: true });
   m.vincularAltaMarca.mockResolvedValue({ ok: true });
+  m.listAltas.mockResolvedValue({ estado: "ok", altas: [] });
+  m.getAltaPorMarca.mockResolvedValue(null);
 });
 
 describe("anclar clientes", () => {
@@ -110,10 +117,12 @@ describe("crear ficha de cliente desde un alta", () => {
 
   test("crea el cliente con un identificador libre, los une, lo ancla y abre la ficha", async () => {
     m.getAltaPorId.mockResolvedValue(ALTA);
-    m.listMarcas.mockResolvedValue([{ slug: "nubosoft-s-l" }, { slug: "dinkbit" }]);
+    // «nubosoft-s-l» ya tiene su alta: no cuenta como parecida.
+    m.listMarcas.mockResolvedValue([{ id: "m5", nombre: "Nubosoft S.L.", slug: "nubosoft-s-l" }, { id: "d1", nombre: "Dinkbit", slug: "dinkbit" }]);
+    m.listAltas.mockResolvedValue({ estado: "ok", altas: [{ id: "a0", marca_id: "m5" }] });
     m.crearMarca.mockResolvedValue({ ok: true, marca: { id: "m9", slug: "nubosoft-s-l-2" } });
     expect(await destino(crearFichaDesdeAltaAction("a1"))).toBe("/panel/nubosoft-s-l-2/ficha");
-    expect(m.requireUsuaria).toHaveBeenCalledWith("admin");
+    expect(m.requireUsuaria).toHaveBeenCalledWith("equipo");
     expect(m.crearMarca).toHaveBeenCalledWith({ nombre: "Nubosoft S.L.", slug: "nubosoft-s-l-2" });
     expect(m.vincularAltaMarca).toHaveBeenCalledWith("a1", "m9");
     expect(m.setClientesAnclados).toHaveBeenCalledWith("u1", ["otra", "m9"]);
@@ -132,7 +141,66 @@ describe("crear ficha de cliente desde un alta", () => {
   test("unir un alta enviada a un cliente que ya existía", async () => {
     m.getAltaPorId.mockResolvedValue(ALTA);
     expect(await vincularAltaAction("m1", "a1")).toMatchObject({ ok: true });
+    expect(m.requireUsuaria).toHaveBeenCalledWith("equipo");
     expect(m.vincularAltaMarca).toHaveBeenCalledWith("a1", "m1");
+    expect(m.setServiciosMarca).not.toHaveBeenCalled();
+  });
+
+  test("al unir, los servicios del alta pasan a la ficha si esta no tiene ninguno", async () => {
+    m.getAltaPorId.mockResolvedValue({ ...ALTA, servicios: ["web", "rrss"] });
+    m.getMarcaPorId.mockResolvedValue({ ...MARCA, servicios: [] });
+    expect(await vincularAltaAction("m1", "a1")).toMatchObject({ ok: true });
+    expect(m.setServiciosMarca).toHaveBeenCalledWith("m1", ["web", "rrss"]);
+    m.setServiciosMarca.mockClear();
+    m.getMarcaPorId.mockResolvedValue({ ...MARCA, servicios: ["campanas_meta"] });
+    expect(await vincularAltaAction("m1", "a1")).toMatchObject({ ok: true });
+    expect(m.setServiciosMarca).not.toHaveBeenCalled();
+  });
+
+  test("si hay fichas sin alta con un nombre parecido, las enseña antes de crear otra", async () => {
+    m.getAltaPorId.mockResolvedValue({ ...ALTA, servicios: ["web"] });
+    m.listMarcas.mockResolvedValue([
+      { id: "m1", nombre: "Nubosoft", slug: "nubosoft" },
+      { id: "m2", nombre: "Otra cosa", slug: "otra-cosa" },
+      { id: "m3", nombre: "Nubosoft Madrid", slug: "nubosoft-madrid" },
+    ]);
+    m.listAltas.mockResolvedValue({ estado: "ok", altas: [{ id: "a7", marca_id: "m3" }] });
+    const r = await crearFichaDesdeAltaAction("a1");
+    expect(r).toMatchObject({ ok: false, parecidas: [{ id: "m1", nombre: "Nubosoft" }] });
+    expect(m.crearMarca).not.toHaveBeenCalled();
+  });
+
+  test("con «forzar» la crea igualmente y le copia los servicios del alta", async () => {
+    m.getAltaPorId.mockResolvedValue({ ...ALTA, servicios: ["rrss", "web"] });
+    m.listMarcas.mockResolvedValue([{ id: "m1", nombre: "Nubosoft", slug: "nubosoft" }]);
+    m.crearMarca.mockResolvedValue({ ok: true, marca: { id: "m9", slug: "nubosoft-s-l" } });
+    expect(await destino(crearFichaDesdeAltaAction("a1", { forzar: true }))).toBe("/panel/nubosoft-s-l/ficha");
+    expect(m.setServiciosMarca).toHaveBeenCalledWith("m9", ["web", "rrss"]);
+  });
+});
+
+describe("crear alta desde la ficha", () => {
+  test("crea el alta unida a la ficha, con su nombre y servicios, y devuelve el enlace", async () => {
+    m.requireUsuaria.mockResolvedValue({ ...ADMIN, rol: "comercial" });
+    m.getMarcaPorId.mockResolvedValue({ ...MARCA, servicios: ["web"] });
+    m.crearAlta.mockResolvedValue({ ok: true, id: "a9" });
+    const r = await crearAltaDesdeFichaAction("m1");
+    expect(m.requireUsuaria).toHaveBeenCalledWith("equipo");
+    expect(m.crearAlta).toHaveBeenCalledWith({ cliente: "Nubosoft", token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), creadaPor: "u1", marcaId: "m1", servicios: ["web"] });
+    const token = m.crearAlta.mock.calls[0][0].token as string;
+    expect(r).toMatchObject({ ok: true, enlace: { href: `https://www.dinkbit.es/alta/${token}` } });
+  });
+
+  test("sin servicios en la ficha no manda la columna; y no crea una segunda alta", async () => {
+    m.crearAlta.mockResolvedValue({ ok: true, id: "a9" });
+    await crearAltaDesdeFichaAction("m1");
+    expect(m.crearAlta.mock.calls[0][0]).not.toHaveProperty("servicios");
+    m.crearAlta.mockClear();
+    m.getAltaPorMarca.mockResolvedValue({ id: "a1" });
+    expect(await crearAltaDesdeFichaAction("m1")).toMatchObject({ ok: false });
+    m.getMarcaPorId.mockResolvedValue(null);
+    expect(await crearAltaDesdeFichaAction("x")).toMatchObject({ ok: false });
+    expect(m.crearAlta).not.toHaveBeenCalled();
   });
 });
 
