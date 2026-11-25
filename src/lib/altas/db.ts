@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "../supabase-admin";
-import { ErrorLectura, FALTA_EN_LA_BASE, tolerarMigracionPendiente } from "../ventas/db";
+import { ErrorLectura, FALTA_EN_LA_BASE, SQL_FICHAS_AUTO, tolerarMigracionPendiente } from "../ventas/db";
 import { BUCKET_ALTAS, CAMPOS_ARCHIVO, type ArchivoAlta } from "./archivos";
 import { leerPendientes, type FirmaPendiente, type UsoBucket } from "./pendientes";
 import type { RespuestasAlta } from "./preguntas";
@@ -34,6 +34,12 @@ export interface AltaCliente {
   /** La ficha de cliente (ventas_marcas) creada desde esta alta. Falta sin
    *  docs/sql/2026-11-18-panel-fichas-clientes.sql. */
   marca_id?: string | null;
+  /** Servicios que pide el formulario y última edición del equipo. Faltan sin
+   *  docs/sql/2026-11-24-fichas-automaticas.sql. */
+  servicios?: string[] | null;
+  editada_por?: string | null;
+  editada_en?: string | null;
+  rellenada_por_equipo?: boolean;
 }
 
 export type Escritura = { ok: true } | { ok: false; error: string };
@@ -57,9 +63,9 @@ function normalizar(fila: AltaCliente): AltaCliente {
   };
 }
 
-function falloEscritura(error: { message: string; code?: string }, contexto: string): Escritura {
+function falloEscritura(error: { message: string; code?: string }, contexto: string, sql = SQL_ALTAS): Escritura {
   console.error(`[altas/db] ${contexto}:`, error.message);
-  if (error.code && FALTA_EN_LA_BASE.has(error.code)) return { ok: false, error: `Falta ejecutar ${SQL_ALTAS} en Supabase.` };
+  if (error.code && FALTA_EN_LA_BASE.has(error.code)) return { ok: false, error: `Falta ejecutar ${sql} en Supabase.` };
   return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
 }
 
@@ -122,10 +128,52 @@ export async function listAltas(): Promise<ListaAltas> {
   );
 }
 
-export async function crearAlta(a: { cliente: string; token: string; creadaPor: string }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const r = await sb().from(TABLA).insert({ cliente: a.cliente, token: a.token, creada_por: a.creadaPor }).select("id").single();
-  if (r.error) return falloEscritura(r.error, "crearAlta") as { ok: false; error: string };
+export async function crearAlta(a: {
+  cliente: string;
+  token: string;
+  creadaPor: string;
+  servicios?: string[];
+  marcaId?: string | null;
+  rellenadaPorEquipo?: boolean;
+  respuestas?: RespuestasAlta;
+  enviadaEn?: string | null;
+  activa?: boolean;
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const fila: Record<string, unknown> = { cliente: a.cliente, token: a.token, creada_por: a.creadaPor };
+  // Las claves nuevas solo se mandan si se piden: así el alta sigue funcionando sin la migración.
+  if (a.servicios !== undefined) fila.servicios = a.servicios;
+  if (a.marcaId !== undefined) fila.marca_id = a.marcaId;
+  if (a.rellenadaPorEquipo !== undefined) fila.rellenada_por_equipo = a.rellenadaPorEquipo;
+  if (a.respuestas !== undefined) fila.respuestas = a.respuestas;
+  if (a.enviadaEn !== undefined) fila.enviada_en = a.enviadaEn;
+  if (a.activa !== undefined) fila.activa = a.activa;
+  const r = await sb().from(TABLA).insert(fila).select("id").single();
+  if (r.error) {
+    const sql = a.servicios !== undefined || a.rellenadaPorEquipo !== undefined ? SQL_FICHAS_AUTO : SQL_ALTAS;
+    return falloEscritura(r.error, "crearAlta", sql) as { ok: false; error: string };
+  }
   return { ok: true, id: (r.data as { id: string }).id };
+}
+
+export async function setServiciosAlta(altaId: string, servicios: string[]): Promise<Escritura> {
+  const r = await sb().from(TABLA).update({ servicios }).eq("id", altaId);
+  return r.error ? falloEscritura(r.error, "setServiciosAlta", SQL_FICHAS_AUTO) : { ok: true };
+}
+
+/**
+ * Guarda lo que el equipo ha editado en un alta. En la misma escritura apaga el
+ * enlace público (`activa = false`) para que un reenvío del cliente no pise la
+ * edición, y deja quién y cuándo.
+ */
+export async function guardarEdicionEquipo(altaId: string, respuestas: RespuestasAlta, usuariaId: string): Promise<Escritura> {
+  const r = await sb()
+    .from(TABLA)
+    .update({ respuestas, activa: false, editada_por: usuariaId, editada_en: new Date().toISOString() })
+    .eq("id", altaId)
+    .select("id");
+  if (r.error) return falloEscritura(r.error, "guardarEdicionEquipo", SQL_FICHAS_AUTO);
+  if (!r.data?.length) return { ok: false, error: "No se encontró el alta." };
+  return { ok: true };
 }
 
 export async function setAltaActiva(id: string, activa: boolean): Promise<Escritura> {

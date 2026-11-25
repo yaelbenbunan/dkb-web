@@ -54,6 +54,13 @@ export interface Marca {
   /** Servicios contratados (claves de lib/ventas/proyectos.ts). Falta sin
    *  docs/sql/2026-11-18-panel-fichas-clientes.sql. */
   servicios?: string[] | null;
+  /** El lead de Dinkbit del que salió la ficha, y las notas libres de la ficha
+   *  con quién y cuándo se cambiaron. Faltan sin
+   *  docs/sql/2026-11-24-fichas-automaticas.sql. */
+  lead_origen_id?: string | null;
+  notas_ficha?: string | null;
+  notas_ficha_editadas_por?: string | null;
+  notas_ficha_editadas_en?: string | null;
   /** Servicios opcionales encendidos (hoy solo `campanas`). Sin la migración
    *  (docs/sql/2026-10-16-ventas-campanas.sql), la fila no lo trae. */
   modulos?: string[] | null;
@@ -750,6 +757,81 @@ export async function setClientesAnclados(usuariaId: string, anclados: string[])
 
 export async function setServiciosMarca(marcaId: string, servicios: string[]): Promise<Escritura> {
   return escrituraFichas(await db().from("ventas_marcas").update({ servicios }).eq("id", marcaId), "setServiciosMarca");
+}
+
+/** Fichas automáticas, archivos de ficha y servicios/edición del alta. */
+export const SQL_FICHAS_AUTO = "docs/sql/2026-11-24-fichas-automaticas.sql";
+const FALTA_FICHAS_AUTO = { ok: false, error: `Falta ejecutar en Supabase ${SQL_FICHAS_AUTO}.` } as const;
+
+function escrituraFichasAuto(r: { error: { message: string; code?: string } | null }, contexto: string): Escritura {
+  if (r.error?.code && FALTA_EN_LA_BASE.has(r.error.code)) {
+    console.error(`[ventas/db] ${contexto}:`, r.error.message);
+    return FALTA_FICHAS_AUTO;
+  }
+  return escritura(r, contexto);
+}
+
+/** La ficha que salió de ese lead. Sin la columna `lead_origen_id`, ninguna. */
+export async function getMarcaPorLeadOrigen(leadId: string): Promise<Marca | null> {
+  return tolerarMigracionPendiente<Marca | null>(
+    async () => comprobar((await db().from("ventas_marcas").select("*").eq("lead_origen_id", leadId).maybeSingle()) as Respuesta<Marca>, "getMarcaPorLeadOrigen"),
+    () => null,
+    "getMarcaPorLeadOrigen",
+  );
+}
+
+/**
+ * Crea la ficha de un lead. Si ya hay una para ese lead (índice único de
+ * `lead_origen_id`, p. ej. dos clics a la vez) devuelve `yaExiste`: el que
+ * llama la busca con `getMarcaPorLeadOrigen` y sigue.
+ */
+export async function crearMarcaDesdeLead(m: {
+  nombre: string;
+  slug: string;
+  leadId: string;
+}): Promise<{ ok: true; marca: Marca } | { ok: false; error: string; yaExiste?: true }> {
+  const r = await db().from("ventas_marcas").insert({ nombre: m.nombre, slug: m.slug, lead_origen_id: m.leadId }).select("*").single();
+  if (!r.error) return { ok: true, marca: r.data as Marca };
+  if (r.error.code === "23505" && /lead_origen/.test(r.error.message)) return { ok: false, error: "Este lead ya tiene ficha.", yaExiste: true };
+  const e = escrituraFichasAuto(r, "crearMarcaDesdeLead");
+  if (e.ok) return { ok: false, error: "No se pudo crear la ficha." };
+  return r.error.code === "23505" ? { ok: false, error: "Ya existe una marca con ese identificador." } : e;
+}
+
+/** Une una ficha existente con su lead, solo si aún no tenía uno. */
+export async function unirMarcaALead(marcaId: string, leadId: string): Promise<Escritura> {
+  const r = await db().from("ventas_marcas").update({ lead_origen_id: leadId }).eq("id", marcaId).is("lead_origen_id", null).select("id");
+  if (r.error) {
+    if (r.error.code === "23505") return { ok: false, error: "Ese lead ya tiene otra ficha." };
+    return escrituraFichasAuto(r, "unirMarcaALead");
+  }
+  if (!r.data?.length) return { ok: false, error: "Esta ficha ya está unida a un lead." };
+  return { ok: true };
+}
+
+export async function setNotasFicha(marcaId: string, notas: string, usuariaId: string): Promise<Escritura> {
+  return escrituraFichasAuto(
+    await db()
+      .from("ventas_marcas")
+      .update({ notas_ficha: notas, notas_ficha_editadas_por: usuariaId, notas_ficha_editadas_en: new Date().toISOString() })
+      .eq("id", marcaId),
+    "setNotasFicha",
+  );
+}
+
+/** Leads de esa marca en `cliente` a los que ninguna ficha apunta. Sin la columna, todos los clientes. */
+export async function listLeadsClienteSinFicha(marcaDinkbitId: string): Promise<Lead[]> {
+  const clientes = (comprobar((await db().from("ventas_leads").select("*").eq("marca_id", marcaDinkbitId).eq("fase", "cliente").order("negocio")) as Respuesta<Lead[]>, "listLeadsClienteSinFicha") ?? []) as Lead[];
+  if (!clientes.length) return [];
+  const unidos = await tolerarMigracionPendiente<Set<string>>(
+    async () => {
+      const filas = comprobar((await db().from("ventas_marcas").select("lead_origen_id").not("lead_origen_id", "is", null)) as Respuesta<{ lead_origen_id: string }[]>, "listLeadsClienteSinFicha (marcas)") ?? [];
+      return new Set(filas.map((f) => f.lead_origen_id));
+    },
+    () => new Set<string>(),
+    "listLeadsClienteSinFicha",
+  );
+  return clientes.filter((l) => !unidos.has(l.id));
 }
 
 export type TareasProyecto = { estado: "ok"; tareas: TareaManual[] } | { estado: "falta_migracion" };
