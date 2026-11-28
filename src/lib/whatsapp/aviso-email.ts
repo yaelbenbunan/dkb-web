@@ -61,3 +61,43 @@ export async function enviarAvisoLead(leadId: string, nota: string | null): Prom
     console.error("[whatsapp/aviso-email] fallo mandando el aviso", leadId, e);
   }
 }
+
+/**
+ * Aviso de que un lead ha rellenado el formulario «Tu web gratis»
+ * (/tu-web-gratis): con eso Paula ya puede diseñarle la página principal. Va a
+ * las mismas destinatarias que el aviso de WhatsApp, porque es la misma
+ * persona la que atiende la campaña. Best-effort, como `enviarAvisoLead`.
+ */
+export function construirAvisoRequisitosWeb(input: {
+  leadId: string;
+  negocio: string;
+  telefono: string | null;
+  nota: string;
+}): { subject: string; html: string; text: string } {
+  const negocio = input.negocio.trim() || "Un lead";
+  return renderBrandedEmail({
+    subject: `Tu web gratis: ${negocio} ha mandado sus datos`,
+    eyebrow: "Tu web gratis",
+    heading: `${negocio} ha mandado sus datos`,
+    intro: `${input.telefono ? `Su WhatsApp: ${input.telefono}. ` : ""}Le hemos dicho que en 48-72 h laborables le mandamos el diseño de su página principal por WhatsApp.`,
+    bullets: input.nota.split("\n").map((l) => l.trim()).filter(Boolean),
+    bulletsLabel: "Lo que nos ha contado",
+    cta: { label: "Abrir su ficha", url: `${BRAND.siteUrl}/panel/${MARCA_DINKBIT_SLUG}/leads/${input.leadId}` },
+  });
+}
+
+export async function enviarAvisoRequisitosWeb(leadId: string, nota: string): Promise<void> {
+  const para = destinatariasAviso(process.env.AVISO_LEADS_WHATSAPP);
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.CONTACT_EMAIL_FROM;
+  if (para.length === 0 || !apiKey || !from) return;
+  try {
+    const lead = await getLead(leadId);
+    if (!lead) return;
+    const correo = construirAvisoRequisitosWeb({ leadId, negocio: lead.negocio, telefono: lead.telefono, nota });
+    const { error } = await new Resend(apiKey).emails.send({ from, to: para, ...correo });
+    if (error) console.error("[whatsapp/aviso-email] Resend rechazó el aviso de «Tu web gratis»", leadId, error.message);
+  } catch (e) {
+    console.error("[whatsapp/aviso-email] fallo mandando el aviso de «Tu web gratis»", leadId, e);
+  }
+}

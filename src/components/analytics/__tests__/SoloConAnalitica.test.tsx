@@ -17,6 +17,11 @@ describe("sin analítica en /alta", () => {
     expect(esRutaSinAnalitica(null)).toBe(false);
   });
 
+  test("tampoco en /tu-web-gratis (formulario corto de WhatsApp)", () => {
+    expect(esRutaSinAnalitica("/tu-web-gratis")).toBe(true);
+    expect(esRutaSinAnalitica("/tu-web-gratis-otra")).toBe(false);
+  });
+
   test("en /alta/<token> no pinta lo que envuelve; en el resto, sí", () => {
     ruta.actual = "/alta/" + "A".repeat(43);
     const { unmount } = render(<SoloConAnalitica><span>gtm</span></SoloConAnalitica>);

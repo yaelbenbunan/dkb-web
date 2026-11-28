@@ -15,6 +15,7 @@ import { DatosLead } from "./DatosLead";
 import { OrigenLead } from "./OrigenLead";
 import { EliminarLead } from "./EliminarLead";
 import { FichaDelLead } from "./FichaDelLead";
+import { RequisitosWebLead } from "./RequisitosWebLead";
 
 export default async function FichaLeadPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
   const { slug, id } = await params;
@@ -56,6 +57,8 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
           </section>
           <DatosLead slug={slug} lead={lead} />
           <OrigenLead slug={slug} lead={lead} />
+          {/* Solo el equipo: datos y archivos del formulario «Tu web gratis». */}
+          {(usuaria.rol === "admin" || usuaria.rol === "comercial") && <RequisitosWebLead lead={lead} />}
           {puedeEliminarLeads(usuaria) && <EliminarLead slug={slug} leadId={lead.id} negocio={lead.negocio} />}
         </div>
 

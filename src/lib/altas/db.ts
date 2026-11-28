@@ -334,7 +334,7 @@ export async function borrarArchivos(rutas: string[]): Promise<void> {
 }
 
 /** Enlaces de descarga para el panel: caducan en 1 h y bajan con el nombre original. */
-export async function firmarDescargas(archivos: ArchivoAlta[]): Promise<Map<string, string>> {
+export async function firmarDescargas(archivos: Pick<ArchivoAlta, "ruta" | "nombre">[]): Promise<Map<string, string>> {
   const enlaces = new Map<string, string>();
   await Promise.all(
     archivos.map(async (a) => {

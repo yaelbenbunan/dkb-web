@@ -10,7 +10,7 @@ vi.mock("../supabase-admin", () => ({
   getSupabaseAdmin: () => ({ rpc: rpcMock, from: fromMock, auth: { admin: authAdmin } }),
 }));
 
-import { crearLeadWeb, buscarLeadWeb, actualizarLeadWeb, guardarRedesLead, listarLeadsEmailables, actualizarEmailPorMensaje, crearLeads, registrarActividad, crearUsuariaCompleta, listLeads, listSecuencias, listUltimasNotas, actualizarTarea, crearTarea, listSeguimientosUsuaria, listTareasUsuaria, resolverLeadsEnlazados } from "../ventas/db";
+import { crearLeadWeb, buscarLeadWeb, actualizarLeadWeb, guardarRedesLead, mezclarExtraLead, listarLeadsEmailables, actualizarEmailPorMensaje, crearLeads, registrarActividad, crearUsuariaCompleta, listLeads, listSecuencias, listUltimasNotas, actualizarTarea, crearTarea, listSeguimientosUsuaria, listTareasUsuaria, resolverLeadsEnlazados } from "../ventas/db";
 
 const LEAD = { negocio: "Gym", tipo_negocio: null, contacto: "", telefono: "600111222", email: "", ciudad: "", cif: "", web: "", excluido: false };
 
@@ -525,5 +525,36 @@ describe("guardarRedesLead", () => {
     fromMock.mockReset().mockReturnValue(c.q);
     expect((await guardarRedesLead("l1", "@lola")).ok).toBe(false);
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("mezclarExtraLead", () => {
+  const FALTA_COLUMNA = { message: "column ventas_leads.extra does not exist", code: "42703" };
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcMock.mockReset();
+  });
+
+  test("mezcla las claves con lo que ya había en extra", async () => {
+    const c = cadena({ data: { extra: { redes: "@lola" } }, error: null });
+    fromMock.mockReset().mockReturnValue(c.q);
+    expect(await mezclarExtraLead("l1", { requisitos_web: { negocio: "Lola" } })).toEqual({ ok: true });
+    expect(c.llamadas).toContainEqual(["update", [{ extra: { redes: "@lola", requisitos_web: { negocio: "Lola" } } }]]);
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  test("sin la columna extra: dice que falta, sin escribir nota (la decide quien llama)", async () => {
+    const c = cadena({ data: null, error: FALTA_COLUMNA });
+    fromMock.mockReset().mockReturnValue(c.q);
+    expect(await mezclarExtraLead("l1", { requisitos_web: {} })).toMatchObject({ ok: false, faltaColumna: true });
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  test("otro fallo: error sin faltaColumna", async () => {
+    const c = cadena({ data: null, error: { message: "timeout", code: "57014" } });
+    fromMock.mockReset().mockReturnValue(c.q);
+    const r = await mezclarExtraLead("l1", { requisitos_web: {} });
+    expect(r.ok).toBe(false);
+    expect(r).not.toHaveProperty("faltaColumna");
   });
 });

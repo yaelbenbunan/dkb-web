@@ -537,31 +537,43 @@ export async function actualizarExtrasLead(id: string, extras: { socios?: string
 }
 
 /**
+ * Mezcla `cambios` en `extra` del lead sin pisar el resto de claves. Si la base
+ * aún no tiene la columna `extra` (docs/sql/2026-10-15-crm-unificacion-estructura.sql
+ * sin ejecutar) devuelve `faltaColumna`, y quien llama decide adónde va el dato
+ * (normalmente, una nota en la ficha): así no se pierde.
+ */
+export async function mezclarExtraLead(
+  id: string,
+  cambios: Record<string, unknown>,
+): Promise<{ ok: true } | { ok: false; faltaColumna: true; error: string } | { ok: false; error: string }> {
+  const falta = { ok: false as const, faltaColumna: true as const, error: "Falta la columna extra." };
+  const leido = await db().from("ventas_leads").select("extra").eq("id", id).maybeSingle();
+  if (leido.error) {
+    if (leido.error.code && FALTA_EN_LA_BASE.has(leido.error.code)) return falta;
+    console.error("[ventas/db] mezclarExtraLead lectura:", leido.error.message);
+    return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
+  }
+  const extra = ((leido.data as { extra?: Record<string, unknown> | null } | null)?.extra ?? {}) as Record<string, unknown>;
+  const r = await db().from("ventas_leads").update({ extra: { ...extra, ...cambios } }).eq("id", id);
+  if (r.error?.code && FALTA_EN_LA_BASE.has(r.error.code)) return falta;
+  return escritura(r, "mezclarExtraLead");
+}
+
+/**
  * Guarda las redes sociales (usuario o enlace) que el lead dio por WhatsApp en
  * `extra.redes`, sin pisar el resto de `extra`. Si la base aún no tiene la
- * columna `extra` (docs/sql/2026-10-15-crm-unificacion-estructura.sql sin
- * ejecutar), el dato no se pierde: va a una nota en la ficha del lead.
+ * columna `extra`, el dato no se pierde: va a una nota en la ficha del lead.
  */
 export async function guardarRedesLead(
   id: string,
   redes: string,
 ): Promise<{ ok: true; en: "extra" | "nota" } | { ok: false; error: string }> {
-  const aNota = async (): Promise<{ ok: true; en: "nota" } | { ok: false; error: string }> => {
-    console.error("[ventas/db] guardarRedesLead: falta la columna extra; las redes van a una nota.");
-    const r = await registrarActividad({ leadId: id, usuariaId: null, tipo: "nota", nota: `Redes sociales (por WhatsApp): «${redes}»` });
-    return r.ok ? { ok: true, en: "nota" } : r;
-  };
-  const leido = await db().from("ventas_leads").select("extra").eq("id", id).maybeSingle();
-  if (leido.error) {
-    if (leido.error.code && FALTA_EN_LA_BASE.has(leido.error.code)) return aNota();
-    console.error("[ventas/db] guardarRedesLead lectura:", leido.error.message);
-    return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
-  }
-  const extra = ((leido.data as { extra?: Record<string, unknown> | null } | null)?.extra ?? {}) as Record<string, unknown>;
-  const r = await db().from("ventas_leads").update({ extra: { ...extra, redes } }).eq("id", id);
-  if (r.error?.code && FALTA_EN_LA_BASE.has(r.error.code)) return aNota();
-  const e = escritura(r, "guardarRedesLead");
-  return e.ok ? { ok: true, en: "extra" } : e;
+  const r = await mezclarExtraLead(id, { redes });
+  if (r.ok) return { ok: true, en: "extra" };
+  if (!("faltaColumna" in r)) return { ok: false, error: r.error };
+  console.error("[ventas/db] guardarRedesLead: falta la columna extra; las redes van a una nota.");
+  const nota = await registrarActividad({ leadId: id, usuariaId: null, tipo: "nota", nota: `Redes sociales (por WhatsApp): «${redes}»` });
+  return nota.ok ? { ok: true, en: "nota" } : nota;
 }
 
 /**

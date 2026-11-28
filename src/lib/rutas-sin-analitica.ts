@@ -4,9 +4,11 @@
  *
  * /alta/<token>: el token del formulario de alta de un cliente va en la URL y
  * es su única credencial; si se cargara GTM acabaría en Google Analytics.
+ * /tu-web-gratis: formulario corto de la campaña «Tu web gratis» al que se
+ * llega desde WhatsApp; sin banner de cookies ni nada que lo frene.
  * Puro: lo usan el layout raíz (vía SoloConAnalitica) y los tests.
  */
-const PREFIJOS = ["/alta"];
+const PREFIJOS = ["/alta", "/tu-web-gratis"];
 
 export function esRutaSinAnalitica(pathname: string | null | undefined): boolean {
   if (!pathname) return false;

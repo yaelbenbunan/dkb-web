@@ -6,6 +6,8 @@ import { CONTACT_INFO } from "@/lib/contact-info";
  * dinkbit pero sin la navegación del sitio ni el popup de promociones. Quien
  * llega aquí ya es cliente y viene a rellenar un formulario largo. Superficie
  * clara fija (no depende del tema): es un formulario y tiene que leerse bien.
+ * También lo usa /tu-web-gratis, el formulario corto de la campaña de WhatsApp:
+ * mismo aspecto, sin navegación ni popup, y también sin analítica.
  *
  * Sin analítica (ver rutas-sin-analitica.ts) y con enlaces <a> normales, no
  * <Link>: al salir se recarga la página, así que la navegación del lado del
