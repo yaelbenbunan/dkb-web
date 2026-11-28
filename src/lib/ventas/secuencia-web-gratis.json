@@ -1,0 +1,200 @@
+{
+  "nombre": "Tu web gratis · Black Friday",
+  "secuencia": {
+    "version": 1,
+    "inicio": "inicio",
+    "pasos": {
+      "inicio": {
+        "tipo": "mensaje",
+        "texto": "¡Hola! 👋 Soy Paula, de Dinkbit.\n🖤 *Promo Black Friday:* te diseñamos *gratis la página principal de tu web*, para que veas cómo quedaría tu negocio antes de decidir nada.\nSi te gusta, te pasamos presupuesto para terminarla. Si no, no pagas nada.\nSon 3 preguntas rápidas, ¿empezamos?",
+        "botones": [
+          {
+            "texto": "¡Empezamos!",
+            "ruta": {
+              "ir_a": "tipo"
+            }
+          },
+          {
+            "texto": "¿Cuál es el truco?",
+            "ruta": {
+              "ir_a": "truco"
+            }
+          }
+        ]
+      },
+      "truco": {
+        "tipo": "mensaje",
+        "texto": "Ninguno 🙂 El diseño de tu página principal es *gratis y sin compromiso*.\nSi después quieres la web completa, eso se presupuesta aparte y tú decides.",
+        "botones": [
+          {
+            "texto": "¡Empezamos!",
+            "ruta": {
+              "ir_a": "tipo"
+            }
+          }
+        ]
+      },
+      "tipo": {
+        "tipo": "mensaje",
+        "texto": "¿Para qué sería la web?",
+        "guardar_respuesta_en": "para_que",
+        "botones": [
+          {
+            "texto": "Mi negocio",
+            "ruta": {
+              "ir_a": "coste"
+            }
+          },
+          {
+            "texto": "Proyecto personal",
+            "ruta": {
+              "ir_a": "coste"
+            }
+          },
+          {
+            "texto": "Voy a emprender",
+            "ruta": {
+              "ir_a": "coste"
+            }
+          }
+        ]
+      },
+      "coste": {
+        "tipo": "mensaje",
+        "texto": "Te cuento cómo funciona para que no haya sorpresas 👇\n🎨 *El diseño de tu página principal es gratis*, sin compromiso.\n💶 Si después quieres la web completa, *eso ya tiene coste*: depende de cuántas secciones y funcionalidades necesites (reservas, tienda, formularios…) y te lo pasamos cerrado antes de empezar.\n¿Seguimos?",
+        "botones": [
+          {
+            "texto": "Sí, adelante",
+            "ruta": {
+              "ir_a": "cuando"
+            }
+          },
+          {
+            "texto": "Lo dejo aquí",
+            "ruta": {
+              "ir_a": "fuera"
+            }
+          }
+        ]
+      },
+      "cuando": {
+        "tipo": "mensaje",
+        "texto": "¿Para cuándo querrías tener la web?",
+        "guardar_respuesta_en": "cuando",
+        "botones": [
+          {
+            "texto": "Cuanto antes",
+            "ruta": {
+              "crear_lead": true,
+              "ir_a": "nombre"
+            }
+          },
+          {
+            "texto": "En 1-3 meses",
+            "ruta": {
+              "crear_lead": true,
+              "ir_a": "nombre"
+            }
+          },
+          {
+            "texto": "Solo estoy mirando",
+            "ruta": {
+              "ir_a": "fuera"
+            }
+          }
+        ]
+      },
+      "fuera": {
+        "tipo": "mensaje",
+        "texto": "¡Gracias! Esta promo es para quien quiere su web ya. Si más adelante te encaja, escríbenos 🙌",
+        "botones": [],
+        "ruta": {
+          "fase": "fuera_de_perfil",
+          "terminar": true
+        }
+      },
+      "nombre": {
+        "tipo": "mensaje",
+        "texto": "¿Cómo se llama tu negocio o proyecto y de qué trata? (Por ejemplo: «Peluquería Lola, en Getafe»)",
+        "botones": [],
+        "campo_lead": "negocio",
+        "ruta": {
+          "ir_a": "tieneweb"
+        }
+      },
+      "tieneweb": {
+        "tipo": "mensaje",
+        "texto": "¿Tienes ya web?",
+        "botones": [
+          {
+            "texto": "Sí",
+            "ruta": {
+              "ir_a": "pideweb"
+            }
+          },
+          {
+            "texto": "No",
+            "ruta": {
+              "ir_a": "redes"
+            }
+          }
+        ]
+      },
+      "pideweb": {
+        "tipo": "mensaje",
+        "texto": "Pásanos el enlace 👇",
+        "botones": [],
+        "campo_lead": "web",
+        "ruta": {
+          "avisar": true,
+          "ir_a": "cierre"
+        }
+      },
+      "redes": {
+        "tipo": "mensaje",
+        "texto": "¿Tienes Instagram o Facebook actualizados?",
+        "botones": [
+          {
+            "texto": "Sí",
+            "ruta": {
+              "ir_a": "pideredes"
+            }
+          },
+          {
+            "texto": "No",
+            "ruta": {
+              "ir_a": "formulario"
+            }
+          }
+        ]
+      },
+      "pideredes": {
+        "tipo": "mensaje",
+        "texto": "Pásanos tu usuario o enlace 👇",
+        "botones": [],
+        "campo_lead": "redes",
+        "ruta": {
+          "avisar": true,
+          "ir_a": "cierre"
+        }
+      },
+      "formulario": {
+        "tipo": "mensaje",
+        "texto": "Sin problema 🙂 Rellena esto en 1 minuto y con eso diseñamos tu página: https://www.dinkbit.es/tu-web-gratis",
+        "botones": [],
+        "ruta": {
+          "avisar": true,
+          "ir_a": "cierre"
+        }
+      },
+      "cierre": {
+        "tipo": "mensaje",
+        "texto": "¡Perfecto! Con esto nos ponemos manos a la obra 🎨 En *48-72 h laborables* te enviamos por aquí el diseño de tu página principal. Si mientras tanto quieres contarnos algo más, escríbenos aquí mismo.",
+        "botones": [],
+        "ruta": {
+          "terminar": true
+        }
+      }
+    }
+  }
+}

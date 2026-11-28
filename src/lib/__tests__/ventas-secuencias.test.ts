@@ -384,6 +384,14 @@ describe("lead tras el filtro (crear_lead, guardar_en_lead, campo_lead)", () => 
     expect(r.secuencia.pasos.nombre.ruta?.crear_lead).toBe(true);
   });
 
+  test.each(["web", "redes"])("parsearSecuencia acepta campo_lead «%s» (respuesta escrita)", (campo) => {
+    const s = filtro() as unknown as { pasos: { nombre: Record<string, unknown> } };
+    s.pasos.nombre.campo_lead = campo;
+    const r = parsearSecuencia(s);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.secuencia.pasos.nombre.campo_lead).toBe(campo);
+  });
+
   test("parsearSecuencia rechaza un campo de lead que no existe", () => {
     const s = filtro() as unknown as { pasos: { nombre: Record<string, unknown> } };
     s.pasos.nombre.campo_lead = "email";

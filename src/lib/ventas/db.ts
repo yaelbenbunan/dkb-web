@@ -537,6 +537,34 @@ export async function actualizarExtrasLead(id: string, extras: { socios?: string
 }
 
 /**
+ * Guarda las redes sociales (usuario o enlace) que el lead dio por WhatsApp en
+ * `extra.redes`, sin pisar el resto de `extra`. Si la base aún no tiene la
+ * columna `extra` (docs/sql/2026-10-15-crm-unificacion-estructura.sql sin
+ * ejecutar), el dato no se pierde: va a una nota en la ficha del lead.
+ */
+export async function guardarRedesLead(
+  id: string,
+  redes: string,
+): Promise<{ ok: true; en: "extra" | "nota" } | { ok: false; error: string }> {
+  const aNota = async (): Promise<{ ok: true; en: "nota" } | { ok: false; error: string }> => {
+    console.error("[ventas/db] guardarRedesLead: falta la columna extra; las redes van a una nota.");
+    const r = await registrarActividad({ leadId: id, usuariaId: null, tipo: "nota", nota: `Redes sociales (por WhatsApp): «${redes}»` });
+    return r.ok ? { ok: true, en: "nota" } : r;
+  };
+  const leido = await db().from("ventas_leads").select("extra").eq("id", id).maybeSingle();
+  if (leido.error) {
+    if (leido.error.code && FALTA_EN_LA_BASE.has(leido.error.code)) return aNota();
+    console.error("[ventas/db] guardarRedesLead lectura:", leido.error.message);
+    return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
+  }
+  const extra = ((leido.data as { extra?: Record<string, unknown> | null } | null)?.extra ?? {}) as Record<string, unknown>;
+  const r = await db().from("ventas_leads").update({ extra: { ...extra, redes } }).eq("id", id);
+  if (r.error?.code && FALTA_EN_LA_BASE.has(r.error.code)) return aNota();
+  const e = escritura(r, "guardarRedesLead");
+  return e.ok ? { ok: true, en: "extra" } : e;
+}
+
+/**
  * Canal, campaña, conjunto de anuncios y anuncio con los que llegó el lead.
  * Aparte de socios y cargo: si faltara su migración, esto se guarda igual.
  */

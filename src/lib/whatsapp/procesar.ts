@@ -52,6 +52,7 @@ import {
   buscarLeadPorContacto,
   crearLeads,
   getMarcaPorSlug,
+  guardarRedesLead,
   listExclusiones,
   listSecuencias,
   registrarActividad,
@@ -61,7 +62,7 @@ import {
 } from "../ventas/db";
 import { trasCambioDeFase } from "../ventas/fichas";
 import { clasificarLeads } from "../ventas/leads-csv";
-import { claveDatoLead, difiereLead, MAX_DATO_LEAD, parsearSecuencia } from "../ventas/secuencias";
+import { claveDatoLead, difiereLead, MAX_DATO_LEAD, parsearSecuencia, PREFIJO_DATO_LEAD } from "../ventas/secuencias";
 import { resumenQuiz } from "../ventas/quiz";
 import { enviarAvisoLead } from "./aviso-email";
 import {
@@ -180,6 +181,10 @@ export type CamposLead = {
   tipo_negocio?: TipoNegocio;
   contacto?: string;
   cargo?: string;
+  web?: string;
+  /** Usuario o enlace de Instagram/Facebook: va a `extra.redes` (o a una nota
+   *  si falta la columna, ver `guardarRedesLead`). */
+  redes?: string;
 };
 
 /** Lo que el canal necesita saber de un lead al resolverlo por teléfono o al
@@ -195,6 +200,8 @@ export type LeadEncontrado = {
    *  se sabe (p.ej. falta la migración del cargo): se trata como vacío. */
   tipo_negocio?: TipoNegocio | null;
   cargo?: string | null;
+  /** Igual que los anteriores: `undefined` se trata como vacío. */
+  web?: string | null;
 };
 
 /** El rótulo con el que nace un lead de WhatsApp sin nombre de negocio: Meta
@@ -262,6 +269,7 @@ function leadEncontrado(lead: {
   fase: Fase;
   tipo_negocio?: TipoNegocio | null;
   cargo?: string | null;
+  web?: string | null;
 }): LeadEncontrado {
   return {
     id: lead.id,
@@ -272,6 +280,7 @@ function leadEncontrado(lead: {
     fase: lead.fase,
     ...(lead.tipo_negocio !== undefined ? { tipo_negocio: lead.tipo_negocio } : {}),
     ...(lead.cargo !== undefined ? { cargo: lead.cargo } : {}),
+    ...(lead.web !== undefined ? { web: lead.web } : {}),
   };
 }
 
@@ -318,7 +327,7 @@ function depsReales(): Deps {
       await actualizarLeadWeb(leadId, { contacto: nombre });
     },
     async completarLead(leadId, cambios) {
-      const { cargo, ...resto } = cambios;
+      const { cargo, redes, ...resto } = cambios;
       if (Object.keys(resto).length > 0) {
         const r = await actualizarLeadWeb(leadId, resto);
         if (!r.ok) console.error("[whatsapp] fallo completando el lead tras el filtro", leadId, r.error);
@@ -328,6 +337,11 @@ function depsReales(): Deps {
         // y el resto del lead ya está guardado.
         const r = await actualizarExtrasLead(leadId, { cargo });
         if (!r.ok) console.error("[whatsapp] fallo guardando el cargo del lead tras el filtro", leadId, r.error);
+      }
+      if (redes) {
+        // Tolerante: sin la columna `extra`, las redes van a una nota.
+        const r = await guardarRedesLead(leadId, redes);
+        if (!r.ok) console.error("[whatsapp] fallo guardando las redes del lead", leadId, r.error);
       }
     },
   };
@@ -472,6 +486,8 @@ function datosPendientesLead(datos: Record<string, string>): {
   negocio?: string;
   tipo_negocio?: TipoNegocio;
   cargo?: string;
+  web?: string;
+  redes?: string;
   fase?: Fase;
   anuncio?: string;
 } {
@@ -483,6 +499,8 @@ function datosPendientesLead(datos: Record<string, string>): {
     negocio: leer("negocio"),
     tipo_negocio: tipo && (TIPOS_NEGOCIO as readonly string[]).includes(tipo) ? (tipo as TipoNegocio) : undefined,
     cargo: leer("cargo"),
+    web: leer("web"),
+    redes: leer("redes"),
     fase: esFase(fase) ? fase : undefined,
     anuncio: leer("anuncio"),
   };
@@ -504,6 +522,10 @@ function camposVacios(lead: LeadEncontrado, nuevos: CamposLead): CamposLead {
   if (nuevos.tipo_negocio && !lead.tipo_negocio) cambios.tipo_negocio = nuevos.tipo_negocio;
   if (nuevos.contacto && sinNombre(lead.contacto)) cambios.contacto = nuevos.contacto;
   if (nuevos.cargo && sinNombre(lead.cargo)) cambios.cargo = nuevos.cargo;
+  if (nuevos.web && !lead.web?.trim()) cambios.web = nuevos.web;
+  // Las redes no tienen columna que mirar (`extra.redes`): se guardan siempre,
+  // y `guardarRedesLead` no toca el resto de `extra`.
+  if (nuevos.redes) cambios.redes = nuevos.redes;
   return cambios;
 }
 
@@ -514,9 +536,11 @@ function notaDelFiltro(datos: Record<string, string>): string {
   if (p.negocio) partes.push(`Negocio: «${p.negocio}»`);
   if (p.tipo_negocio) partes.push(`Tipo de negocio: ${TIPO_NEGOCIO_LABELS[p.tipo_negocio]}`);
   if (p.cargo) partes.push(`Cargo: «${p.cargo}»`);
+  if (p.web) partes.push(`Web: «${p.web}»`);
+  if (p.redes) partes.push(`Redes: «${p.redes}»`);
   const quiz = resumenQuiz(datos);
   if (quiz) partes.push(quiz);
-  const yaDichas = new Set([p.negocio, p.cargo].filter(Boolean));
+  const yaDichas = new Set([p.negocio, p.cargo, p.web, p.redes].filter(Boolean));
   const otras = Object.entries(datos)
     .filter(([clave, valor]) => !clave.startsWith("lead.") && !yaDichas.has(valor.trim()))
     .map(([clave, valor]) => `${clave}: «${valor}»`);
@@ -583,10 +607,58 @@ async function crearLeadTrasFiltro(
       tipo_negocio: pendientes.tipo_negocio,
       contacto: nombre ?? undefined,
       cargo: pendientes.cargo,
+      web: pendientes.web,
+      redes: pendientes.redes,
     });
     if (Object.keys(cambios).length > 0) await deps.completarLead(lead.id, cambios);
   }
   return { conversacion, leadId, excluido: lead?.excluido ?? false };
+}
+
+/**
+ * Con el lead YA creado (o vinculado), una respuesta que guarda un dato del
+ * lead (`campo_lead` o `guardar_en_lead`) va directa a su ficha. Sin esto, lo
+ * que se contesta después de `crear_lead` —en «Tu web gratis», el nombre del
+ * negocio, la web y las redes— se quedaba solo en `datos` de la conversación.
+ *
+ * En una secuencia que difiere el lead, solo DESPUÉS de pasar el filtro
+ * (`filtro_pasado`): un teléfono que ya era lead se vincula con el primer
+ * mensaje, y lo que conteste antes del filtro se guarda al pasarlo, como
+ * siempre, no antes.
+ *
+ * Solo lo que ESTA transición ha cambiado (`antes` contra `despues`), y solo
+ * los campos vacíos del lead (`camposVacios`): lo que ya tuviera, quizá
+ * corregido a mano, no se pisa. Como en `crearLeadTrasFiltro`, si el teléfono
+ * no confirma que el lead vinculado es ese, no se toca nada.
+ */
+async function completarLeadTrasRespuesta(
+  deps: Deps,
+  input: {
+    marcaId: string;
+    leadId: string;
+    telefono: string | null;
+    antes: Record<string, string>;
+    despues: Record<string, string>;
+  },
+): Promise<void> {
+  if (input.despues[claveDatoLead("diferido")] && !input.despues[claveDatoLead("filtro_pasado")]) return;
+  const cambiados: Record<string, string> = {};
+  for (const [clave, valor] of Object.entries(input.despues)) {
+    if (clave.startsWith(PREFIJO_DATO_LEAD) && input.antes[clave] !== valor) cambiados[clave] = valor;
+  }
+  const nuevos = datosPendientesLead(cambiados);
+  const campos: CamposLead = {
+    negocio: nuevos.negocio,
+    tipo_negocio: nuevos.tipo_negocio,
+    cargo: nuevos.cargo,
+    web: nuevos.web,
+    redes: nuevos.redes,
+  };
+  if (!Object.values(campos).some(Boolean) || !input.telefono) return;
+  const lead = await deps.buscarLeadPorTelefono(input.marcaId, input.telefono);
+  if (!lead || lead.id !== input.leadId) return;
+  const cambios = camposVacios(lead, campos);
+  if (Object.keys(cambios).length > 0) await deps.completarLead(lead.id, cambios);
 }
 
 /** `datos` sin la clave `campo` de los datos pendientes del lead. */
@@ -1788,6 +1860,9 @@ async function procesarMensaje(
             ...avanzada.estado.datos,
             ...(leadId === null && faseNueva ? { [claveDatoLead("fase")]: faseNueva } : {}),
             ...(leadId === null && avanzada.crearLead ? { [claveDatoLead("crear_pendiente")]: "1" } : {}),
+            // Recuerda que el filtro ya se pasó: a partir de aquí lo que el
+            // contacto conteste va directo a su ficha (`completarLeadTrasRespuesta`).
+            ...(avanzada.crearLead ? { [claveDatoLead("filtro_pasado")]: "1" } : {}),
           };
 
           // RECLAMAR el paso ANTES de enviar (ronda B1, arreglo 1). El orden
@@ -1929,6 +2004,20 @@ async function procesarMensaje(
                 // escrita con él: el siguiente mensaje crea el lead en su fase A.
                 // El guion sigue su curso; no hace falta parar la conversación.
                 console.error("[whatsapp] fallo creando el lead tras el filtro, se reintenta con el siguiente mensaje", mensaje.waId, e);
+              }
+            } else if (leadId !== null) {
+              // Best-effort: un dato de menos en la ficha no merece cortar el
+              // guion; la respuesta sigue en `datos` y en el chat.
+              try {
+                await completarLeadTrasRespuesta(deps, {
+                  marcaId,
+                  leadId,
+                  telefono,
+                  antes: conversacion.datos ?? {},
+                  despues: datosAGuardar,
+                });
+              } catch (e) {
+                console.error("[whatsapp] fallo completando el lead con la respuesta", mensaje.waId, e);
               }
             }
 

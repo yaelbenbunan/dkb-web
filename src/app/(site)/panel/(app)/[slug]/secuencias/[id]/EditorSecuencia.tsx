@@ -592,6 +592,8 @@ export function EditorSecuencia({
                         <option value="">— No —</option>
                         <option value="negocio">Nombre del negocio</option>
                         <option value="cargo">Cargo</option>
+                        <option value="web">Web</option>
+                        <option value="redes">Redes sociales</option>
                       </select>
                     </label>
                   )}

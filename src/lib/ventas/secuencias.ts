@@ -42,8 +42,10 @@ export interface Ruta {
 /** Campos del lead que puede rellenar un botón. Los `quiz_*` son las
  *  respuestas del chequeo de salud digital (ver `quiz.ts`). */
 export const CAMPOS_LEAD_BOTON = ["tipo_negocio", "cargo", ...CAMPOS_QUIZ] as const;
-/** Campos del lead que puede rellenar una respuesta escrita. */
-export const CAMPOS_LEAD_RESPUESTA = ["negocio", "cargo"] as const;
+/** Campos del lead que puede rellenar una respuesta escrita. `web` va a la
+ *  columna `web`; `redes` (usuario o enlace de Instagram/Facebook) va a
+ *  `extra.redes`, o a una nota si la base aún no tiene `extra`. */
+export const CAMPOS_LEAD_RESPUESTA = ["negocio", "cargo", "web", "redes"] as const;
 export type CampoLeadBoton = (typeof CAMPOS_LEAD_BOTON)[number];
 export type CampoLeadRespuesta = (typeof CAMPOS_LEAD_RESPUESTA)[number];
 
@@ -54,7 +56,7 @@ export type CampoLeadRespuesta = (typeof CAMPOS_LEAD_RESPUESTA)[number];
  * (`guardar_respuesta_en`), que podrían llamarse igual.
  */
 export function claveDatoLead(
-  campo: CampoLeadBoton | CampoLeadRespuesta | "fase" | "anuncio" | "diferido" | "crear_pendiente",
+  campo: CampoLeadBoton | CampoLeadRespuesta | "fase" | "anuncio" | "diferido" | "crear_pendiente" | "filtro_pasado",
 ): string {
   return `${PREFIJO_DATO_LEAD}${campo}`;
 }
@@ -62,7 +64,7 @@ export function claveDatoLead(
 /** Prefijo reservado de las claves de `claveDatoLead`. */
 export const PREFIJO_DATO_LEAD = "lead.";
 
-/** Largo máximo de un dato escrito que va al lead (negocio, cargo). */
+/** Largo máximo de un dato escrito que va al lead (negocio, cargo, web, redes). */
 export const MAX_DATO_LEAD = 150;
 
 export interface Boton {

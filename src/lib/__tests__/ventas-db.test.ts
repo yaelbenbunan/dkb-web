@@ -10,7 +10,7 @@ vi.mock("../supabase-admin", () => ({
   getSupabaseAdmin: () => ({ rpc: rpcMock, from: fromMock, auth: { admin: authAdmin } }),
 }));
 
-import { crearLeadWeb, buscarLeadWeb, actualizarLeadWeb, listarLeadsEmailables, actualizarEmailPorMensaje, crearLeads, registrarActividad, crearUsuariaCompleta, listLeads, listSecuencias, listUltimasNotas, actualizarTarea, crearTarea, listSeguimientosUsuaria, listTareasUsuaria, resolverLeadsEnlazados } from "../ventas/db";
+import { crearLeadWeb, buscarLeadWeb, actualizarLeadWeb, guardarRedesLead, listarLeadsEmailables, actualizarEmailPorMensaje, crearLeads, registrarActividad, crearUsuariaCompleta, listLeads, listSecuencias, listUltimasNotas, actualizarTarea, crearTarea, listSeguimientosUsuaria, listTareasUsuaria, resolverLeadsEnlazados } from "../ventas/db";
 
 const LEAD = { negocio: "Gym", tipo_negocio: null, contacto: "", telefono: "600111222", email: "", ciudad: "", cif: "", web: "", excluido: false };
 
@@ -491,5 +491,39 @@ describe("resolverLeadsEnlazados", () => {
     fromMock.mockReset();
     expect(await resolverLeadsEnlazados("m1", [])).toEqual(new Map());
     expect(fromMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("guardarRedesLead", () => {
+  const FALTA_COLUMNA = { message: "column ventas_leads.extra does not exist", code: "42703" };
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    rpcMock.mockReset().mockResolvedValue({ data: "nuevo", error: null });
+  });
+
+  test("con la columna extra, la guarda en extra.redes sin pisar lo que ya había", async () => {
+    const c = cadena({ data: { extra: { sector: "peluquería" } }, error: null });
+    fromMock.mockReset().mockReturnValue(c.q);
+    expect(await guardarRedesLead("l1", "@peluquerialola")).toEqual({ ok: true, en: "extra" });
+    expect(c.llamadas).toContainEqual(["update", [{ extra: { sector: "peluquería", redes: "@peluquerialola" } }]]);
+    expect(c.llamadas).toContainEqual(["eq", ["id", "l1"]]);
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  test("sin la columna extra (migración sin ejecutar), deja las redes en una nota del lead", async () => {
+    const c = cadena({ data: null, error: FALTA_COLUMNA });
+    fromMock.mockReset().mockReturnValue(c.q);
+    expect(await guardarRedesLead("l1", "@peluquerialola")).toEqual({ ok: true, en: "nota" });
+    expect(rpcMock).toHaveBeenCalledWith(
+      "ventas_registrar_actividad",
+      expect.objectContaining({ p_lead_id: "l1", p_tipo: "nota", p_nota: expect.stringContaining("@peluquerialola") }),
+    );
+  });
+
+  test("un fallo que no es de migración no se da por bueno", async () => {
+    const c = cadena({ data: null, error: { message: "timeout", code: "57014" } });
+    fromMock.mockReset().mockReturnValue(c.q);
+    expect((await guardarRedesLead("l1", "@lola")).ok).toBe(false);
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 });

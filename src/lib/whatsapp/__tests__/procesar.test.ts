@@ -5,6 +5,7 @@ import type { Marca, SecuenciaRow } from "../../ventas/db";
 import type { Secuencia } from "../../ventas/secuencias";
 import type { Fase, TipoNegocio } from "../../ventas/dominio";
 import { SECUENCIA_DENTAL, SECUENCIA_PSICOLOGIA, SECUENCIA_QUIZ_SALUD_A } from "../../ventas/secuencias-plantilla";
+import { SECUENCIA_WEB_GRATIS } from "../../ventas/secuencia-web-gratis";
 
 // `procesar.ts` llama directamente (fuera de `Deps`) a `getMarcaPorSlug` y
 // `registrarActividad` de `ventas/db.ts` — son wiring de dominio, no del
@@ -328,6 +329,8 @@ type LeadFalso = {
   /** Lo que el filtro de WhatsApp puede completar (lead tras el filtro). */
   tipo_negocio?: TipoNegocio | null;
   cargo?: string | null;
+  web?: string | null;
+  redes?: string;
 };
 
 function depsFalsas(
@@ -425,6 +428,7 @@ function depsFalsas(
     fase: lead.fase ?? ("nuevo" as const),
     tipo_negocio: lead.tipo_negocio ?? null,
     cargo: lead.cargo ?? null,
+    web: lead.web ?? null,
     id: lead.id,
   });
 
@@ -3266,6 +3270,145 @@ describe("lead tras el filtro", () => {
     expect(conversaciones.get(CONV)?.lead_id).toBe("lead-1");
     expect(conversaciones.get(CONV)?.datos).toEqual({});
     expect(leadsCompletados).toHaveLength(0);
+  });
+});
+
+describe("«Tu web gratis»: filtros y campos web/redes", () => {
+  const WEB_GRATIS: SecuenciaFalsa & { marca_id: string } = {
+    id: "s-web-gratis",
+    marca_id: HYDRUP.id,
+    estado: "activa",
+    anuncios: [],
+    pasos: SECUENCIA_WEB_GRATIS,
+  };
+  const WA = "34611222333";
+  const TEL = "611222333";
+  const CONV = `${HYDRUP.id}:${WA}`;
+  let n = 0;
+  const enHydrup = (mensaje: Record<string, unknown>) =>
+    sobrePorNumeros([{ numeroId: "PN-HYDRUP", nombre: "Lola", mensajes: [mensaje] }]);
+  /** Pulsa un botón del paso en el que está la conversación, por su texto. */
+  async function pulsar(deps: Deps, conversaciones: Map<string, Conversacion>, titulo: string) {
+    const paso = SECUENCIA_WEB_GRATIS.pasos[conversaciones.get(CONV)?.paso_actual ?? ""];
+    const indice = paso?.botones.findIndex((b) => b.texto === titulo) ?? -1;
+    if (indice < 0) throw new Error(`No hay botón «${titulo}» en el paso ${conversaciones.get(CONV)?.paso_actual}`);
+    n += 1;
+    const mensaje = {
+      id: `wamid.WG${n}`,
+      from: WA,
+      timestamp: "1790000100",
+      type: "interactive",
+      interactive: { type: "button_reply", button_reply: { id: `opcion_${indice + 1}`, title: titulo } },
+    };
+    await procesarWebhook({ cuerpo: enHydrup(mensaje), deps });
+  }
+  async function escribir(deps: Deps, texto: string) {
+    n += 1;
+    await procesarWebhook({ cuerpo: enHydrup(textoLibre(`wamid.WG${n}`, WA, texto)), deps });
+  }
+  /** Hasta el paso del coste: primer mensaje, «¡Empezamos!» y «Mi negocio». */
+  async function hastaElCoste(f: ReturnType<typeof depsFalsas>) {
+    await escribir(f.deps, "Hola, quiero mi web gratis");
+    await pulsar(f.deps, f.conversaciones, "¡Empezamos!");
+    await pulsar(f.deps, f.conversaciones, "Mi negocio");
+    expect(f.conversaciones.get(CONV)?.paso_actual).toBe("coste");
+  }
+  /** Pasa los dos filtros y contesta el nombre del negocio. */
+  async function hastaTieneWeb(f: ReturnType<typeof depsFalsas>) {
+    await hastaElCoste(f);
+    await pulsar(f.deps, f.conversaciones, "Sí, adelante");
+    await pulsar(f.deps, f.conversaciones, "Cuanto antes");
+    // Como la RPC real: sin nombre de negocio, el lead nace con el rótulo.
+    const lead = f.leadsPorTelefono.get(TEL);
+    if (lead && !lead.negocio) lead.negocio = `Lead de WhatsApp (${TEL})`;
+    await escribir(f.deps, "Peluquería Lola, en Getafe");
+    expect(f.conversaciones.get(CONV)?.paso_actual).toBe("tieneweb");
+  }
+
+  beforeEach(() => {
+    avisosEmail.length = 0;
+  });
+
+  it("«Lo dejo aquí» no crea lead, ni aunque siga escribiendo", async () => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    await hastaElCoste(f);
+    await pulsar(f.deps, f.conversaciones, "Lo dejo aquí");
+    expect(f.salientes.at(-1)?.texto).toContain("Esta promo es para quien quiere su web ya");
+    await escribir(f.deps, "Vale, gracias");
+    await escribir(f.deps, "¿Hola?");
+    expect(f.leadsCreados).toHaveLength(0);
+    expect(f.conversaciones.get(CONV)?.lead_id).toBeNull();
+    expect(avisosEmail).toHaveLength(0);
+  });
+
+  it("«Solo estoy mirando» no crea lead", async () => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    await hastaElCoste(f);
+    await pulsar(f.deps, f.conversaciones, "Sí, adelante");
+    await pulsar(f.deps, f.conversaciones, "Solo estoy mirando");
+    await escribir(f.deps, "ok");
+    expect(f.leadsCreados).toHaveLength(0);
+    expect(f.conversaciones.get(CONV)?.lead_id).toBeNull();
+  });
+
+  it.each(["Cuanto antes", "En 1-3 meses"])("«%s» crea el lead con una nota de para qué y cuándo", async (cuando) => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    await hastaElCoste(f);
+    await pulsar(f.deps, f.conversaciones, "Sí, adelante");
+    await pulsar(f.deps, f.conversaciones, cuando);
+    expect(f.leadsCreados).toHaveLength(1);
+    expect(f.conversaciones.get(CONV)?.lead_id).toBe("lead-1");
+    expect(f.conversaciones.get(CONV)?.paso_actual).toBe("nombre");
+    const nota = f.actividades.find((a) => a.tipo === "nota")?.nota;
+    expect(nota).toContain("Mi negocio");
+    expect(nota).toContain(cuando);
+  });
+
+  it("con el lead ya creado, el nombre escrito completa el negocio y el enlace va a lead.web", async () => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    await hastaTieneWeb(f);
+    expect(f.leadsCompletados).toContainEqual({ leadId: "lead-1", cambios: { negocio: "Peluquería Lola, en Getafe" } });
+
+    await pulsar(f.deps, f.conversaciones, "Sí");
+    await escribir(f.deps, "https://peluquerialola.es");
+
+    expect(f.leadsCompletados).toContainEqual({ leadId: "lead-1", cambios: { web: "https://peluquerialola.es" } });
+    const conv = f.conversaciones.get(CONV);
+    expect(conv?.estado).toBe("humana");
+    expect(f.salientes.at(-1)?.texto).toContain("48-72 h laborables");
+    expect(avisosEmail).toEqual([{ leadId: "lead-1", nota: expect.stringContaining("https://peluquerialola.es") }]);
+  });
+
+  it("una web que el lead ya tenía no se pisa", async () => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    f.leadsPorTelefono.set(TEL, { id: "lead-conocido", negocio: "Peluquería Lola", web: "https://vieja.es" });
+    await hastaTieneWeb(f);
+    await pulsar(f.deps, f.conversaciones, "Sí");
+    await escribir(f.deps, "https://nueva.es");
+    expect(f.leadsCompletados.some((c) => c.cambios.web)).toBe(false);
+    expect(f.leadsCompletados.some((c) => c.cambios.negocio)).toBe(false);
+  });
+
+  it("sin web, el usuario de redes va a completarLead como redes", async () => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    await hastaTieneWeb(f);
+    await pulsar(f.deps, f.conversaciones, "No");
+    await pulsar(f.deps, f.conversaciones, "Sí");
+    await escribir(f.deps, "@peluquerialola");
+    expect(f.leadsCompletados).toContainEqual({ leadId: "lead-1", cambios: { redes: "@peluquerialola" } });
+    expect(f.conversaciones.get(CONV)?.estado).toBe("humana");
+  });
+
+  it("sin web ni redes se manda el enlace del formulario y lo siguiente que escriba avisa a Paula", async () => {
+    const f = depsFalsas({ secuencias: [WEB_GRATIS] });
+    await hastaTieneWeb(f);
+    await pulsar(f.deps, f.conversaciones, "No");
+    await pulsar(f.deps, f.conversaciones, "No");
+    expect(f.salientes.at(-1)?.texto).toContain("https://www.dinkbit.es/tu-web-gratis");
+    expect(f.conversaciones.get(CONV)?.estado).toBe("bot");
+    await escribir(f.deps, "Hecho");
+    expect(f.conversaciones.get(CONV)?.estado).toBe("humana");
+    expect(avisosEmail).toHaveLength(1);
   });
 });
 
