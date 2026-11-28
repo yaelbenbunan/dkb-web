@@ -12,7 +12,10 @@ import { isValidContactPhone } from "./preview-validation";
  * Los archivos van al bucket PRIVADO de las altas (`altas-clientes`), bajo
  * `requisitos-web/<envío>/`, con subida directa por URL firmada: así no pasan
  * por el límite de 4,5 MB del cuerpo de las funciones de Vercel y no hace
- * falta SQL nuevo. `<envío>` es un uuid que genera la página al abrirse.
+ * falta SQL nuevo. Ruta: `requisitos-web/<día>/<envío>_<campo>_<uuid>-<nombre>`.
+ * `<envío>` es un uuid que genera la página al abrirse; la carpeta por día
+ * (UTC) deja contar con UN listado lo que se ha subido hoy, para el tope diario
+ * contra el abuso (el formulario no lleva token).
  */
 
 export const BUCKET_REQUISITOS = BUCKET_ALTAS;
@@ -34,6 +37,28 @@ const MIMES: Record<string, readonly string[]> = {
   heic: ["image/heic", "image/heif"],
 };
 const MIMES_GENERICOS = new Set(["", "application/octet-stream"]);
+
+/** ¿El tipo MIME (el que declara el navegador o el que guardó Storage) vale para esa extensión? */
+export function tipoCasaConExtension(extension: string, tipo: unknown): boolean {
+  const t = (typeof tipo === "string" ? tipo : "").toLowerCase().split(";")[0].trim();
+  return MIMES_GENERICOS.has(t) || (MIMES[extension] ?? []).includes(t);
+}
+
+/** Tope diario de todo el formulario (todas las IP juntas). */
+export const MAX_ARCHIVOS_DIA = 300;
+export const MAX_BYTES_DIA = 2 * 1024 * 1024 * 1024;
+export const ERROR_CUPO_DIA =
+  "Hoy no podemos recibir más archivos por aquí. Envía el formulario sin ellos y mándanos el logo y las fotos por WhatsApp.";
+
+/** ¿Cabe un archivo más de `tamano` bytes sobre lo subido hoy? */
+export function cabeEnElDia(uso: { archivos: number; bytes: number }, tamano: number): boolean {
+  return uso.archivos + 1 <= MAX_ARCHIVOS_DIA && uso.bytes + tamano <= MAX_BYTES_DIA;
+}
+
+/** Día (UTC) de la carpeta: `YYYY-MM-DD`. */
+export function diaDeCarpeta(ahora: Date = new Date()): string {
+  return ahora.toISOString().slice(0, 10);
+}
 
 export const CAMPOS_REQUISITOS = {
   logo: { etiqueta: "Logo", extensiones: ["svg", "png", "jpg", "jpeg", "webp", "pdf"], formatos: "SVG, PNG, JPG, WEBP o PDF", maxArchivos: 1 },
@@ -68,8 +93,7 @@ export function validarArchivoRequisitos(campo: string, nombre: string, tamano: 
   if (!(config.extensiones as readonly string[]).includes(extension)) {
     return { ok: false, error: `${config.etiqueta}: formato no admitido. Usa ${config.formatos}.` };
   }
-  const t = (typeof tipo === "string" ? tipo : "").toLowerCase().trim();
-  if (!MIMES_GENERICOS.has(t) && !(MIMES[extension] ?? []).includes(t)) {
+  if (!tipoCasaConExtension(extension, tipo)) {
     return { ok: false, error: `${config.etiqueta}: el archivo no parece un ${extension.toUpperCase()} de verdad.` };
   }
   if (typeof tamano !== "number" || !Number.isFinite(tamano) || tamano <= 0) return { ok: false, error: "El archivo está vacío." };
@@ -84,9 +108,9 @@ export function esIdEnvio(id: unknown): id is string {
   return typeof id === "string" && UUID_RE.test(id);
 }
 
-/** `requisitos-web/<envío>/<campo>/<uuid>-<nombre-saneado>`. */
-export function construirRutaRequisitos(envioId: string, campo: CampoRequisito, nombre: string, uuid: string): string {
-  return `${PREFIJO_REQUISITOS}/${envioId}/${campo}/${uuid}-${sanearNombreArchivo(nombre)}`;
+/** `requisitos-web/<día>/<envío>_<campo>_<uuid>-<nombre-saneado>`. */
+export function construirRutaRequisitos(envioId: string, campo: CampoRequisito, nombre: string, uuid: string, dia: string = diaDeCarpeta()): string {
+  return `${PREFIJO_REQUISITOS}/${dia}/${envioId}_${campo}_${uuid}-${sanearNombreArchivo(nombre)}`;
 }
 
 /**
@@ -97,7 +121,7 @@ export function construirRutaRequisitos(envioId: string, campo: CampoRequisito, 
  */
 export function rutaEsDeRequisitos(ruta: unknown, envioId: string, campo: CampoRequisito): boolean {
   if (typeof ruta !== "string" || ruta.length > 300 || !esIdEnvio(envioId)) return false;
-  const forma = new RegExp(`^${PREFIJO_REQUISITOS}/(${UUID})/([a-z]+)/${UUID}-[a-z0-9-]+\\.([a-z0-9]+)$`);
+  const forma = new RegExp(`^${PREFIJO_REQUISITOS}/\\d{4}-\\d{2}-\\d{2}/(${UUID})_([a-z]+)_${UUID}-[a-z0-9-]+\\.([a-z0-9]+)$`);
   const m = forma.exec(ruta);
   if (!m || m[1] !== envioId || m[2] !== campo) return false;
   return (CAMPOS_REQUISITOS[campo].extensiones as readonly string[]).includes(m[3]);
@@ -174,12 +198,29 @@ export interface RequisitosWeb {
   enviado_en: string;
 }
 
-/** La nota del historial del lead. Si falta la columna `extra`, es lo único que
- *  queda, así que lleva todo (también las rutas de los archivos). */
+/** Envíos anteriores que se guardan en `extra.requisitos_web_anteriores`. */
+export const MAX_ENVIOS_ANTERIORES = 5;
+
+/**
+ * Lo que se escribe en `extra` con un envío nuevo. El formulario no lleva
+ * cuenta y se une por teléfono: cualquiera que escriba el número de un lead
+ * real llega a su ficha. Por eso un envío nuevo NUNCA borra el anterior: pasa
+ * a `requisitos_web_anteriores` (los 5 últimos; y la nota del historial de
+ * cada envío lleva siempre sus rutas, así que ninguno se pierde del todo).
+ */
+export function extraConRequisitos(extra: Record<string, unknown>, nuevo: RequisitosWeb): Record<string, unknown> {
+  const previo = extra.requisitos_web;
+  if (!previo || typeof previo !== "object") return { requisitos_web: nuevo };
+  const anteriores = Array.isArray(extra.requisitos_web_anteriores) ? extra.requisitos_web_anteriores : [];
+  return { requisitos_web: nuevo, requisitos_web_anteriores: [previo, ...anteriores].slice(0, MAX_ENVIOS_ANTERIORES) };
+}
+
+/** La nota del historial del lead: lleva todo, también las rutas de los
+ *  archivos (si falta la columna `extra` es lo único que queda, y si no, es la
+ *  copia que no se puede pisar desde el formulario). */
 export function notaRequisitos(
   d: Pick<DatosRequisitos, "negocio" | "servicios" | "telefono">,
   archivos: ArchivoRequisito[],
-  opciones: { conRutas?: boolean } = {},
 ): string {
   const logo = archivos.filter((a) => a.campo === "logo");
   const fotos = archivos.filter((a) => a.campo === "fotos");
@@ -191,10 +232,17 @@ export function notaRequisitos(
     `Logo: ${logo.length ? "sí" : "no"}`,
     `Fotos: ${fotos.length}`,
   ];
-  if (opciones.conRutas && archivos.length) {
+  if (archivos.length) {
     lineas.push(`Archivos (bucket ${BUCKET_REQUISITOS}):`, ...archivos.map((a) => `- ${a.nombre}: ${a.ruta}`));
   }
   return lineas.join("\n");
+}
+
+/** El último envío y los anteriores guardados en `extra`, del más nuevo al más viejo. */
+export function historialRequisitos(extra: Record<string, unknown> | null | undefined): RequisitosWeb[] {
+  const e = extra ?? {};
+  const anteriores = Array.isArray(e.requisitos_web_anteriores) ? e.requisitos_web_anteriores : [];
+  return [e.requisitos_web, ...anteriores].map(leerRequisitosGuardados).filter((r): r is RequisitosWeb => r !== null);
 }
 
 /** Lee `extra.requisitos_web` de un lead sin fiarse de su forma (es JSON libre). */

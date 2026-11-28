@@ -8,11 +8,20 @@ import {
   rutaEsDeRequisitos,
   validarArchivoRequisitos,
   leerRequisitosGuardados,
+  extraConRequisitos,
+  historialRequisitos,
+  cabeEnElDia,
+  tipoCasaConExtension,
+  MAX_ARCHIVOS_DIA,
+  MAX_BYTES_DIA,
+  type RequisitosWeb,
 } from "../requisitos-web";
 
 const ENVIO = "11111111-2222-4333-8444-555555555555";
 const OTRO_ENVIO = "99999999-2222-4333-8444-555555555555";
 const UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const DIA = "2026-11-28";
+const DIR = `requisitos-web/${DIA}`;
 
 const base = {
   negocio: "Peluquería Lola, en Getafe: cortes, color y peinados de novia",
@@ -95,26 +104,30 @@ describe("archivos de requisitos", () => {
     expect(BUCKET_REQUISITOS).toBe("altas-clientes");
   });
 
-  test("ruta: requisitos-web/<envío>/<campo>/<uuid>-<nombre saneado>", () => {
-    expect(construirRutaRequisitos(ENVIO, "logo", "Mi Logo Ñ.SVG", UUID)).toBe(`requisitos-web/${ENVIO}/logo/${UUID}-mi-logo-n.svg`);
-    expect(construirRutaRequisitos(ENVIO, "fotos", "../../etc/passwd.jpg", UUID)).toBe(`requisitos-web/${ENVIO}/fotos/${UUID}-passwd.jpg`);
+  test("ruta: requisitos-web/<día>/<envío>_<campo>_<uuid>-<nombre saneado>", () => {
+    expect(construirRutaRequisitos(ENVIO, "logo", "Mi Logo Ñ.SVG", UUID, DIA)).toBe(`${DIR}/${ENVIO}_logo_${UUID}-mi-logo-n.svg`);
+    expect(construirRutaRequisitos(ENVIO, "fotos", "../../etc/passwd.jpg", UUID, DIA)).toBe(`${DIR}/${ENVIO}_fotos_${UUID}-passwd.jpg`);
+    // Sin día, el de hoy (UTC).
+    expect(construirRutaRequisitos(ENVIO, "logo", "l.svg", UUID)).toMatch(/^requisitos-web\/\d{4}-\d{2}-\d{2}\//);
   });
 
   test("acepta la ruta que firma el servidor para ese envío y campo", () => {
-    const ruta = construirRutaRequisitos(ENVIO, "fotos", "local.jpg", UUID);
+    const ruta = construirRutaRequisitos(ENVIO, "fotos", "local.jpg", UUID, DIA);
     expect(rutaEsDeRequisitos(ruta, ENVIO, "fotos")).toBe(true);
   });
 
   test.each([
-    ["otro envío", `requisitos-web/${OTRO_ENVIO}/fotos/${UUID}-local.jpg`],
+    ["otro envío", `${DIR}/${OTRO_ENVIO}_fotos_${UUID}-local.jpg`],
     ["otro prefijo (un alta)", `${ENVIO}/diseno/${UUID}-local.jpg`],
-    ["prefijo parecido", `requisitos-webx/${ENVIO}/fotos/${UUID}-local.jpg`],
-    ["subida de carpeta", `requisitos-web/${ENVIO}/fotos/../../${OTRO_ENVIO}/fotos/${UUID}-local.jpg`],
-    ["punto punto en el nombre", `requisitos-web/${ENVIO}/fotos/${UUID}-..jpg`],
-    ["campo cambiado", `requisitos-web/${ENVIO}/logo/${UUID}-local.jpg`],
-    ["extensión no admitida", `requisitos-web/${ENVIO}/fotos/${UUID}-local.exe`],
-    ["sin uuid", `requisitos-web/${ENVIO}/fotos/local.jpg`],
-    ["barra inicial", `/requisitos-web/${ENVIO}/fotos/${UUID}-local.jpg`],
+    ["prefijo parecido", `requisitos-webx/${DIA}/${ENVIO}_fotos_${UUID}-local.jpg`],
+    ["subida de carpeta", `${DIR}/../${DIA}/${ENVIO}_fotos_${UUID}-local.jpg`],
+    ["sin carpeta de día", `requisitos-web/${ENVIO}_fotos_${UUID}-local.jpg`],
+    ["día con otra forma", `requisitos-web/28-11-2026/${ENVIO}_fotos_${UUID}-local.jpg`],
+    ["punto punto en el nombre", `${DIR}/${ENVIO}_fotos_${UUID}-..jpg`],
+    ["campo cambiado", `${DIR}/${ENVIO}_logo_${UUID}-local.jpg`],
+    ["extensión no admitida", `${DIR}/${ENVIO}_fotos_${UUID}-local.exe`],
+    ["sin uuid", `${DIR}/${ENVIO}_fotos_local.jpg`],
+    ["barra inicial", `/${DIR}/${ENVIO}_fotos_${UUID}-local.jpg`],
   ])("rechaza una ruta manipulada: %s", (_caso, ruta) => {
     expect(rutaEsDeRequisitos(ruta, ENVIO, "fotos")).toBe(false);
   });
@@ -162,6 +175,9 @@ describe("notaRequisitos", () => {
     expect(nota).toContain("612398457");
     expect(nota).toMatch(/Logo: sí/);
     expect(nota).toMatch(/Fotos: 2/);
+    // Siempre con las rutas: es la copia que otro envío no puede pisar.
+    expect(nota).toContain("r1");
+    expect(nota).toContain("r3");
   });
 });
 
@@ -182,5 +198,50 @@ describe("leerRequisitosGuardados", () => {
     expect(leerRequisitosGuardados(undefined)).toBeNull();
     expect(leerRequisitosGuardados("texto")).toBeNull();
     expect(leerRequisitosGuardados([])).toBeNull();
+  });
+});
+
+describe("tope diario y tipo guardado", () => {
+  test("cabe hasta 300 archivos o 2 GB al día", () => {
+    expect(MAX_ARCHIVOS_DIA).toBe(300);
+    expect(MAX_BYTES_DIA).toBe(2 * 1024 * 1024 * 1024);
+    expect(cabeEnElDia({ archivos: 299, bytes: 0 }, 10)).toBe(true);
+    expect(cabeEnElDia({ archivos: 300, bytes: 0 }, 10)).toBe(false);
+    expect(cabeEnElDia({ archivos: 0, bytes: MAX_BYTES_DIA - 5 }, 10)).toBe(false);
+  });
+
+  test("tipo MIME guardado frente a la extensión", () => {
+    expect(tipoCasaConExtension("jpg", "image/jpeg")).toBe(true);
+    expect(tipoCasaConExtension("svg", "image/svg+xml; charset=utf-8")).toBe(true);
+    expect(tipoCasaConExtension("heic", "application/octet-stream")).toBe(true);
+    expect(tipoCasaConExtension("jpg", "text/html")).toBe(false);
+    expect(tipoCasaConExtension("pdf", "image/png")).toBe(false);
+  });
+});
+
+describe("historial de envíos", () => {
+  const envio = (n: string, ruta: string): RequisitosWeb => ({
+    negocio: n, servicios: "s", telefono: "612398457", enviado_en: "2026-11-28T10:00:00Z",
+    archivos: [{ campo: "logo", ruta, nombre: "l.svg", tamano: 1, tipo: "image/svg+xml" }],
+  });
+
+  test("el primer envío va a requisitos_web sin anteriores", () => {
+    expect(extraConRequisitos({ redes: "@x" }, envio("A", "r1"))).toEqual({ requisitos_web: envio("A", "r1") });
+  });
+
+  test("un segundo envío no borra el primero: pasa a anteriores", () => {
+    const tras1: Record<string, unknown> = { redes: "@x", ...extraConRequisitos({ redes: "@x" }, envio("A", "r1")) };
+    const tras2 = { ...tras1, ...extraConRequisitos(tras1, envio("B", "r2")) };
+    expect((tras2.requisitos_web as RequisitosWeb).negocio).toBe("B");
+    const historial = historialRequisitos(tras2);
+    expect(historial.map((h) => h.negocio)).toEqual(["B", "A"]);
+    expect(historial[1].archivos[0].ruta).toBe("r1");
+  });
+
+  test("se guardan como mucho 5 anteriores", () => {
+    let extra: Record<string, unknown> = {};
+    for (let i = 0; i < 8; i++) extra = { ...extra, ...extraConRequisitos(extra, envio(`E${i}`, `r${i}`)) };
+    expect((extra.requisitos_web_anteriores as unknown[]).length).toBe(5);
+    expect(historialRequisitos(extra).map((h) => h.negocio)).toEqual(["E7", "E6", "E5", "E4", "E3", "E2"]);
   });
 });

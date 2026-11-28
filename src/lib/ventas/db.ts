@@ -544,7 +544,9 @@ export async function actualizarExtrasLead(id: string, extras: { socios?: string
  */
 export async function mezclarExtraLead(
   id: string,
-  cambios: Record<string, unknown>,
+  /** Las claves a escribir, o una función que las calcula a partir del `extra`
+   *  actual (p. ej. para guardar el valor anterior antes de pisarlo). */
+  cambios: Record<string, unknown> | ((extra: Record<string, unknown>) => Record<string, unknown>),
 ): Promise<{ ok: true } | { ok: false; faltaColumna: true; error: string } | { ok: false; error: string }> {
   const falta = { ok: false as const, faltaColumna: true as const, error: "Falta la columna extra." };
   const leido = await db().from("ventas_leads").select("extra").eq("id", id).maybeSingle();
@@ -554,7 +556,8 @@ export async function mezclarExtraLead(
     return { ok: false, error: "No se pudo guardar. Vuelve a intentarlo." };
   }
   const extra = ((leido.data as { extra?: Record<string, unknown> | null } | null)?.extra ?? {}) as Record<string, unknown>;
-  const r = await db().from("ventas_leads").update({ extra: { ...extra, ...cambios } }).eq("id", id);
+  const nuevas = typeof cambios === "function" ? cambios(extra) : cambios;
+  const r = await db().from("ventas_leads").update({ extra: { ...extra, ...nuevas } }).eq("id", id);
   if (r.error?.code && FALTA_EN_LA_BASE.has(r.error.code)) return falta;
   return escritura(r, "mezclarExtraLead");
 }

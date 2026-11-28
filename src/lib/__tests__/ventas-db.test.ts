@@ -10,6 +10,7 @@ vi.mock("../supabase-admin", () => ({
   getSupabaseAdmin: () => ({ rpc: rpcMock, from: fromMock, auth: { admin: authAdmin } }),
 }));
 
+import { normalizarTelefono } from "../ventas/dominio";
 import { crearLeadWeb, buscarLeadWeb, actualizarLeadWeb, guardarRedesLead, mezclarExtraLead, listarLeadsEmailables, actualizarEmailPorMensaje, crearLeads, registrarActividad, crearUsuariaCompleta, listLeads, listSecuencias, listUltimasNotas, actualizarTarea, crearTarea, listSeguimientosUsuaria, listTareasUsuaria, resolverLeadsEnlazados } from "../ventas/db";
 
 const LEAD = { negocio: "Gym", tipo_negocio: null, contacto: "", telefono: "600111222", email: "", ciudad: "", cif: "", web: "", excluido: false };
@@ -550,11 +551,36 @@ describe("mezclarExtraLead", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
+  test("con una función, calcula las claves a partir del extra actual", async () => {
+    const c = cadena({ data: { extra: { requisitos_web: { negocio: "A" } } }, error: null });
+    fromMock.mockReset().mockReturnValue(c.q);
+    const r = await mezclarExtraLead("l1", (extra) => ({ requisitos_web: { negocio: "B" }, requisitos_web_anteriores: [extra.requisitos_web] }));
+    expect(r).toEqual({ ok: true });
+    expect(c.llamadas).toContainEqual(["update", [{ extra: { requisitos_web: { negocio: "B" }, requisitos_web_anteriores: [{ negocio: "A" }] } }]]);
+  });
+
   test("otro fallo: error sin faltaColumna", async () => {
     const c = cadena({ data: null, error: { message: "timeout", code: "57014" } });
     fromMock.mockReset().mockReturnValue(c.q);
     const r = await mezclarExtraLead("l1", { requisitos_web: {} });
     expect(r.ok).toBe(false);
     expect(r).not.toHaveProperty("faltaColumna");
+  });
+});
+
+describe("teléfono de WhatsApp frente al del formulario", () => {
+  // El lead de WhatsApp guarda el número con prefijo (34612398457 o +34…);
+  // el formulario lo recibe sin él. Columna generada y búsqueda se quedan con
+  // las 9 últimas cifras: los dos casan.
+  test.each(["34612398457", "+34 612 39 84 57", "0034612398457", "612 39 84 57", "612-398-457"])("%s → 612398457", (t) => {
+    expect(normalizarTelefono(t)).toBe("612398457");
+  });
+
+  test("buscarLeadWeb con el teléfono del formulario busca por telefono_norm de 9 cifras", async () => {
+    const c = cadena({ data: { id: "lead-wa", telefono: "34612398457" }, error: null });
+    fromMock.mockReset().mockReturnValue(c.q);
+    const lead = await buscarLeadWeb("m1", { telefono: "612 39 84 57" });
+    expect(lead?.id).toBe("lead-wa");
+    expect(c.llamadas).toContainEqual(["eq", ["telefono_norm", "612398457"]]);
   });
 });

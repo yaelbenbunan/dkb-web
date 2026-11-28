@@ -5,6 +5,11 @@ import { borrarArchivos, firmarSubida, infoArchivo } from "@/lib/altas/db";
 import { esEnvioDeBot, MENSAJE_BOT } from "@/lib/antispam";
 import {
   CAMPOS_REQUISITOS,
+  ERROR_CUPO_DIA,
+  cabeEnElDia,
+  diaDeCarpeta,
+  extraConRequisitos,
+  tipoCasaConExtension,
   MAX_BYTES_REQUISITO,
   ORIGEN_DETALLE_REQUISITOS,
   construirRutaRequisitos,
@@ -19,6 +24,8 @@ import {
   type DatosRequisitos,
   type RequisitosWeb,
 } from "@/lib/requisitos-web";
+import { usoDiaRequisitos } from "@/lib/requisitos-web-db";
+import { extensionDe } from "@/lib/altas/archivos";
 import { buscarLeadWeb, crearLeadWeb, crearLeads, getMarcaPorSlug, mezclarExtraLead, registrarActividad, type Lead } from "@/lib/ventas/db";
 import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
 import { crearLimitador } from "@/lib/ventas/formulario-web";
@@ -38,7 +45,9 @@ export type SubidaRequisito = { ok: true; ruta: string; url: string } | { ok: fa
 export type ResultadoRequisitos = { ok: true } | { ok: false; error: string; campo?: string };
 
 /** Memoria de instancia: freno contra ráfagas, no garantía (ver crearLimitador). */
-const permitirFirma = crearLimitador({ max: 20, ventanaMs: 10 * 60 * 1000 });
+/** Logo + 5 fotos y un par de reintentos: más es una ráfaga. */
+export const MAX_FIRMAS_POR_IP = 8;
+const permitirFirma = crearLimitador({ max: MAX_FIRMAS_POR_IP, ventanaMs: 10 * 60 * 1000 });
 const permitirEnvio = crearLimitador({ max: 5, ventanaMs: 10 * 60 * 1000 });
 
 const ERROR_RAFAGA = "Has hecho muchos envíos seguidos. Prueba en unos minutos o escríbenos por WhatsApp.";
@@ -58,7 +67,10 @@ function nombreVisible(nombre: unknown): string {
 
 /**
  * Firma la subida directa de UN archivo al bucket privado, bajo
- * `requisitos-web/<envío>/<campo>/`, si es de un tipo y tamaño permitidos.
+ * `requisitos-web/<día>/`, si es de un tipo y tamaño permitidos, la IP no va
+ * de ráfaga (8 cada 10 min) y no se ha llegado al tope del día (300 archivos
+ * o 2 GB entre todos). La URL firmada no ata el tamaño ni el tipo: eso se
+ * vuelve a mirar, con lo que guardó Storage, al enviar.
  */
 export async function pedirSubidaRequisitosAction(
   envioId: string,
@@ -69,7 +81,10 @@ export async function pedirSubidaRequisitosAction(
   const v = validarArchivoRequisitos(archivo.campo, archivo.nombre, archivo.tamano, archivo.tipo);
   if (!v.ok) return v;
   if (!permitirFirma(`requisitos-web:${await ipDe()}`)) return { ok: false, error: ERROR_RAFAGA };
-  const ruta = construirRutaRequisitos(envioId, archivo.campo as CampoRequisito, archivo.nombre, crypto.randomUUID());
+  const dia = diaDeCarpeta();
+  const uso = await usoDiaRequisitos(dia);
+  if (uso && !cabeEnElDia(uso, archivo.tamano)) return { ok: false, error: ERROR_CUPO_DIA };
+  const ruta = construirRutaRequisitos(envioId, archivo.campo as CampoRequisito, archivo.nombre, crypto.randomUUID(), dia);
   const firmada = await firmarSubida(ruta);
   return firmada.ok ? { ok: true, ruta, url: firmada.url } : firmada;
 }
@@ -113,6 +128,11 @@ async function leerArchivos(envioId: string, crudo: unknown): Promise<Leidos> {
       await borrarArchivos([i.ruta]);
       return { ok: false, error: `«${i.nombre}» pesa más de 20 MB.` };
     }
+    // El tipo que guardó Storage, no el que dijo el navegador al pedir la firma.
+    if (!tipoCasaConExtension(extensionDe(i.ruta), info.tipo)) {
+      await borrarArchivos([i.ruta]);
+      return { ok: false, error: `«${i.nombre}» no es una imagen ni un PDF válidos. Quítalo y vuelve a añadirlo.` };
+    }
     archivos.push({ ...i, tamano: info.tamano, tipo: info.tipo });
   }
   return { ok: true, archivos };
@@ -140,7 +160,7 @@ async function unirAlLead(d: DatosRequisitos, requisitos: RequisitosWeb): Promis
   for (let intento = 0; intento < 2; intento++) {
     const existente: Lead | null = await buscarLeadWeb(marca.id, { telefono: d.telefono });
     if (existente) {
-      const r = await mezclarExtraLead(existente.id, { requisitos_web: requisitos });
+      const r = await mezclarExtraLead(existente.id, (extra) => extraConRequisitos(extra, requisitos));
       if (!r.ok && !("faltaColumna" in r)) return { ok: false };
       return { ok: true, leadId: existente.id, enExtra: r.ok };
     }
@@ -169,7 +189,7 @@ async function unirAlLead(d: DatosRequisitos, requisitos: RequisitosWeb): Promis
   }
   const final = await buscarLeadWeb(marca.id, { telefono: d.telefono });
   if (!final) return { ok: false };
-  const r = await mezclarExtraLead(final.id, { requisitos_web: requisitos });
+  const r = await mezclarExtraLead(final.id, (extra) => extraConRequisitos(extra, requisitos));
   if (!r.ok && !("faltaColumna" in r)) return { ok: false };
   return { ok: true, leadId: final.id, enExtra: r.ok };
 }
@@ -209,8 +229,8 @@ export async function enviarRequisitosAction(fd: FormData): Promise<ResultadoReq
   }
   if (!unido.ok) return { ok: false, error: ERROR_GUARDAR };
 
-  // Sin la columna extra, la nota es lo único que queda: lleva también las rutas.
-  const nota = notaRequisitos(d, leidos.archivos, { conRutas: !unido.enExtra });
+  // La nota lleva siempre las rutas: es la copia que un envío nuevo no puede pisar.
+  const nota = notaRequisitos(d, leidos.archivos);
   try {
     const r = await registrarActividad({ leadId: unido.leadId, usuariaId: null, tipo: "nota", nota });
     if (!r.ok) console.error("[requisitos-web] no se pudo apuntar la nota", unido.leadId, r.error);

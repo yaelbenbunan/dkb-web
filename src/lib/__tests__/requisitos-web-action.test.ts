@@ -12,7 +12,10 @@ const m = vi.hoisted(() => ({
   borrarArchivos: vi.fn(),
   avisar: vi.fn(),
   esEnvioDeBot: vi.fn(),
+  usoDia: vi.fn(),
   ip: "1.1.1.1",
+  /** `extra` del lead simulado: mezclarExtraLead le aplica lo que le pasen. */
+  extra: {} as Record<string, unknown>,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -25,16 +28,19 @@ vi.mock("@/lib/ventas/db", () => ({
   registrarActividad: m.registrarActividad,
 }));
 vi.mock("@/lib/altas/db", () => ({ firmarSubida: m.firmarSubida, infoArchivo: m.infoArchivo, borrarArchivos: m.borrarArchivos }));
+vi.mock("@/lib/requisitos-web-db", () => ({ usoDiaRequisitos: m.usoDia }));
 vi.mock("@/lib/whatsapp/aviso-email", () => ({ enviarAvisoRequisitosWeb: m.avisar }));
 vi.mock("@/lib/antispam", () => ({ esEnvioDeBot: m.esEnvioDeBot, MENSAJE_BOT: "No hemos podido verificar el envío." }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": m.ip }) }));
 
-import { enviarRequisitosAction, pedirSubidaRequisitosAction } from "../requisitos-web-action";
+import { enviarRequisitosAction, MAX_FIRMAS_POR_IP, pedirSubidaRequisitosAction } from "../requisitos-web-action";
+import { historialRequisitos, MAX_ARCHIVOS_DIA } from "../requisitos-web";
 
 const ENVIO = "11111111-2222-4333-8444-555555555555";
 const UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-const RUTA_LOGO = `requisitos-web/${ENVIO}/logo/${UUID}-logo.svg`;
-const RUTA_FOTO = `requisitos-web/${ENVIO}/fotos/${UUID}-local.jpg`;
+const DIR = "requisitos-web/2026-11-28";
+const RUTA_LOGO = `${DIR}/${ENVIO}_logo_${UUID}-logo.svg`;
+const RUTA_FOTO = `${DIR}/${ENVIO}_fotos_${UUID}-local.jpg`;
 const MARCA = { id: "marca-dinkbit", slug: "dinkbit", estado: "activa" };
 const LEAD = { id: "lead-1", marca_id: "marca-dinkbit", negocio: "Peluquería Lola", telefono: "+34612398457", extra: { redes: "@lola" } };
 
@@ -64,10 +70,16 @@ beforeEach(() => {
   m.buscarLeadWeb.mockReset().mockResolvedValue(null);
   m.crearLeadWeb.mockReset().mockResolvedValue({ ok: true, id: "lead-nuevo" });
   m.crearLeads.mockReset().mockResolvedValue({ ok: true, creados: 1 });
-  m.mezclarExtraLead.mockReset().mockResolvedValue({ ok: true });
+  m.extra = {};
+  m.mezclarExtraLead.mockReset().mockImplementation(async (_id: string, c: unknown) => {
+    const nuevas = typeof c === "function" ? c(m.extra) : c;
+    m.extra = { ...m.extra, ...nuevas };
+    return { ok: true };
+  });
   m.registrarActividad.mockReset().mockResolvedValue({ ok: true });
   m.firmarSubida.mockReset().mockResolvedValue({ ok: true, url: "https://firmada" });
-  m.infoArchivo.mockReset().mockResolvedValue({ estado: "ok", tamano: 1000, tipo: "image/jpeg" });
+  m.infoArchivo.mockReset().mockImplementation(async (ruta: string) => ({ estado: "ok", tamano: 1000, tipo: ruta.endsWith(".svg") ? "image/svg+xml" : "image/jpeg" }));
+  m.usoDia.mockReset().mockResolvedValue({ archivos: 0, bytes: 0 });
   m.borrarArchivos.mockReset().mockResolvedValue(undefined);
   m.avisar.mockReset().mockResolvedValue(undefined);
   m.esEnvioDeBot.mockReset().mockResolvedValue(false);
@@ -89,9 +101,9 @@ describe("enviarRequisitosAction", () => {
     expect(m.buscarLeadWeb).toHaveBeenCalledWith("marca-dinkbit", { telefono: "612 398 457" });
     expect(m.crearLeadWeb).not.toHaveBeenCalled();
     expect(m.crearLeads).not.toHaveBeenCalled();
-    const [leadId, cambios] = m.mezclarExtraLead.mock.calls[0];
+    const [leadId] = m.mezclarExtraLead.mock.calls[0];
     expect(leadId).toBe("lead-1");
-    expect(cambios.requisitos_web).toMatchObject({
+    expect(m.extra.requisitos_web).toMatchObject({
       negocio: "Peluquería Lola, en Getafe",
       servicios: "Cortes, mechas, peinados de novia",
       telefono: "612 398 457",
@@ -100,6 +112,32 @@ describe("enviarRequisitosAction", () => {
     expect(m.registrarActividad).toHaveBeenCalledTimes(1);
     expect(m.registrarActividad.mock.calls[0][0]).toMatchObject({ leadId: "lead-1", tipo: "nota", usuariaId: null });
     expect(m.registrarActividad.mock.calls[0][0].nota).toContain("Cortes, mechas");
+    expect(m.registrarActividad.mock.calls[0][0].nota).toContain(RUTA_LOGO);
+  });
+
+  test("un segundo envío con el mismo teléfono no pierde el primero: sus rutas siguen en extra y en la nota", async () => {
+    m.buscarLeadWeb.mockResolvedValue(LEAD);
+    m.extra = { redes: "@lola" };
+    await enviarRequisitosAction(fd({}, [{ campo: "logo", ruta: RUTA_LOGO, nombre: "Logo.svg" }]));
+    const otroEnvio = "22222222-2222-4333-8444-555555555555";
+    const rutaOtra = `${DIR}/${otroEnvio}_fotos_${UUID}-otra.jpg`;
+    expect(await enviarRequisitosAction(fd({ envioId: otroEnvio, servicios: "Otra cosa distinta" }, [{ campo: "fotos", ruta: rutaOtra, nombre: "otra.jpg" }]))).toEqual({ ok: true });
+    const historial = historialRequisitos(m.extra);
+    expect(historial).toHaveLength(2);
+    expect(historial[0].archivos[0].ruta).toBe(rutaOtra);
+    expect(historial[1].archivos[0].ruta).toBe(RUTA_LOGO);
+    expect(m.extra.redes).toBe("@lola");
+    // Y cada envío deja su nota con sus rutas.
+    expect(m.registrarActividad.mock.calls[0][0].nota).toContain(RUTA_LOGO);
+    expect(m.registrarActividad.mock.calls[1][0].nota).toContain(rutaOtra);
+  });
+
+  test("el tipo que guardó Storage no casa con la extensión: se borra y se rechaza", async () => {
+    m.infoArchivo.mockResolvedValue({ estado: "ok", tamano: 1000, tipo: "text/html" });
+    const r = await enviarRequisitosAction(fd({}, [{ campo: "fotos", ruta: RUTA_FOTO, nombre: "local.jpg" }]));
+    expect(r.ok).toBe(false);
+    expect(m.borrarArchivos).toHaveBeenCalledWith([RUTA_FOTO]);
+    nadaGuardado();
   });
 
   test("sin lead: crea uno de dinkbit con origen web y origen_detalle «tu-web-gratis»", async () => {
@@ -182,8 +220,8 @@ describe("enviarRequisitosAction", () => {
   });
 
   test.each([
-    ["de otro envío", `requisitos-web/99999999-2222-4333-8444-555555555555/fotos/${UUID}-local.jpg`],
-    ["con ..", `requisitos-web/${ENVIO}/fotos/../../otro/${UUID}-local.jpg`],
+    ["de otro envío", `${DIR}/99999999-2222-4333-8444-555555555555_fotos_${UUID}-local.jpg`],
+    ["con ..", `${DIR}/../2026-11-27/${ENVIO}_fotos_${UUID}-local.jpg`],
     ["de un alta de cliente", `${ENVIO}/diseno/${UUID}-local.jpg`],
   ])("ruta de archivo manipulada (%s): rechazada, sin lead", async (_caso, ruta) => {
     const r = await enviarRequisitosAction(fd({}, [{ campo: "fotos", ruta, nombre: "x.jpg" }]));
@@ -202,13 +240,13 @@ describe("enviarRequisitosAction", () => {
   test("más de 5 fotos o más de 1 logo: rechazado", async () => {
     const fotos = Array.from({ length: 6 }, (_, i) => ({
       campo: "fotos",
-      ruta: `requisitos-web/${ENVIO}/fotos/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee${i}-f.jpg`,
+      ruta: `${DIR}/${ENVIO}_fotos_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee${i}-f.jpg`,
       nombre: `f${i}.jpg`,
     }));
     expect((await enviarRequisitosAction(fd({}, fotos))).ok).toBe(false);
     const logos = [
       { campo: "logo", ruta: RUTA_LOGO, nombre: "a.svg" },
-      { campo: "logo", ruta: `requisitos-web/${ENVIO}/logo/bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee-b.svg`, nombre: "b.svg" },
+      { campo: "logo", ruta: `${DIR}/${ENVIO}_logo_bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee-b.svg`, nombre: "b.svg" },
     ];
     expect((await enviarRequisitosAction(fd({}, logos))).ok).toBe(false);
     nadaGuardado();
@@ -239,11 +277,11 @@ describe("enviarRequisitosAction", () => {
 });
 
 describe("pedirSubidaRequisitosAction", () => {
-  test("firma la subida bajo requisitos-web/<envío>/<campo>/", async () => {
+  test("firma la subida bajo requisitos-web/<día>/<envío>_<campo>_", async () => {
     const r = await pedirSubidaRequisitosAction(ENVIO, { campo: "fotos", nombre: "Mi Local.JPG", tamano: 5000, tipo: "image/jpeg" });
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.ruta).toMatch(new RegExp(`^requisitos-web/${ENVIO}/fotos/[0-9a-f-]{36}-mi-local\\.jpg$`));
+      expect(r.ruta).toMatch(new RegExp(`^requisitos-web/\\d{4}-\\d{2}-\\d{2}/${ENVIO}_fotos_[0-9a-f-]{36}-mi-local\\.jpg$`));
       expect(r.url).toBe("https://firmada");
     }
     expect(m.firmarSubida).toHaveBeenCalledWith(r.ok ? r.ruta : "");
@@ -268,7 +306,20 @@ describe("pedirSubidaRequisitosAction", () => {
       const r = await pedirSubidaRequisitosAction(ENVIO, { campo: "fotos", nombre: "a.jpg", tamano: 5000, tipo: "image/jpeg" });
       if (r.ok) firmadas++;
     }
-    expect(firmadas).toBeGreaterThan(0);
-    expect(firmadas).toBeLessThan(40);
+    expect(MAX_FIRMAS_POR_IP).toBe(8);
+    expect(firmadas).toBe(MAX_FIRMAS_POR_IP);
+  });
+
+  test("tope del día alcanzado (todas las IP): no firma y lo dice", async () => {
+    m.usoDia.mockResolvedValue({ archivos: MAX_ARCHIVOS_DIA, bytes: 0 });
+    const r = await pedirSubidaRequisitosAction(ENVIO, { campo: "fotos", nombre: "a.jpg", tamano: 5000, tipo: "image/jpeg" });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/WhatsApp/);
+    expect(m.firmarSubida).not.toHaveBeenCalled();
+  });
+
+  test("si no se puede contar lo de hoy, deja pasar (perder un lead es peor)", async () => {
+    m.usoDia.mockResolvedValue(null);
+    expect((await pedirSubidaRequisitosAction(ENVIO, { campo: "fotos", nombre: "a.jpg", tamano: 5000, tipo: "image/jpeg" })).ok).toBe(true);
   });
 });
