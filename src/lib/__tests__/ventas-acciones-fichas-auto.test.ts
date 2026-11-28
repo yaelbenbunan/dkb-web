@@ -119,6 +119,12 @@ describe("unirFichaALeadAction", () => {
     expect(m.unirMarcaALead).not.toHaveBeenCalled();
   });
 
+  test("rechaza unir la marca Dinkbit como si fuera una ficha de cliente", async () => {
+    const r = await unirFichaALeadAction("d1", "l1");
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("Dinkbit") });
+    expect(m.unirMarcaALead).not.toHaveBeenCalled();
+  });
+
   test("una ficha que no existe", async () => {
     expect(await unirFichaALeadAction("nada", "l1")).toEqual({ ok: false, error: "Ficha no encontrada." });
   });

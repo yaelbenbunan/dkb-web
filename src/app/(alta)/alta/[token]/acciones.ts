@@ -28,6 +28,7 @@ import {
 } from "@/lib/altas/db";
 import { reservarFirma } from "@/lib/altas/pendientes";
 import { campoArchivoVisible, camposVisibles, leerRespuestasAlta } from "@/lib/altas/preguntas";
+import { conservarFueraDelFormulario } from "@/lib/altas/edicion";
 import { serviciosDeAlta } from "@/lib/altas/servicios";
 import { esFormatoTokenAlta } from "@/lib/altas/token";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
@@ -154,7 +155,7 @@ export async function enviarAltaAction(token: string, respuestas: unknown, archi
   for (let intento = 0; ; intento++) {
     const leidos = await leerArchivos(alta, archivosEnviados, conocidas, servicios);
     if (!leidos.ok) return leidos;
-    const guardado = await guardarEnvioAlta(alta.id, { respuestas: leidas.datos, archivos: leidos.archivos }, alta.enviada_en);
+    const guardado = await guardarEnvioAlta(alta.id, { respuestas: conservarFueraDelFormulario(alta.respuestas, leidas.datos, servicios), archivos: leidos.archivos }, alta.enviada_en);
     if (!guardado.ok) {
       if (!("conflicto" in guardado) || intento >= 1) return { ok: false, error: guardado.error };
       alta = await altaActiva(token);

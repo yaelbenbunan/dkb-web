@@ -189,7 +189,7 @@ export async function guardarAltaEquipoAction(marcaId: string, respuestas: unkno
   const leidas = leerRespuestasAlta(respuestas, servicios);
   if (!leidas.ok) return { ok: false, error: leidas.error };
   const datos = conservarFueraDelFormulario(alta.respuestas, leidas.datos, servicios);
-  const res = rellenada ? await guardarEdicionEquipo(alta.id, datos, usuaria.id, { rellenada: true }) : await guardarEdicionEquipo(alta.id, datos, usuaria.id);
+  const res = rellenada ? await guardarEdicionEquipo(alta.id, datos, usuaria.id, { rellenada: true }) : await guardarEdicionEquipo(alta.id, datos, usuaria.id, { enviadaPrevia: alta.enviada_en });
   if (!res.ok) return res;
   revalidatePath(ficha);
   revalidatePath(RUTA);

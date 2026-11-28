@@ -135,6 +135,18 @@ describe("altas", () => {
     expect(s.consultas[0].filtros).toContainEqual(["is", "enviada_en", null]);
   });
 
+  test("guardarEdicionEquipo de un alta enviada filtra por la fecha de envío leída", async () => {
+    s.respuestas = [{ data: [{ id: "a1" }], error: null }];
+    expect(await guardarEdicionEquipo("a1", { nombre: "x" } as never, "u1", { enviadaPrevia: "2026-11-20T10:00:00Z" })).toEqual({ ok: true });
+    expect(s.consultas[0].filtros).toContainEqual(["eq", "enviada_en", "2026-11-20T10:00:00Z"]);
+  });
+
+  test("guardarEdicionEquipo: si el cliente reenvió (0 filas), pide recargar", async () => {
+    s.respuestas = [{ data: [], error: null }];
+    const r = await guardarEdicionEquipo("a1", { nombre: "x" } as never, "u1", { enviadaPrevia: "2026-11-20T10:00:00Z" });
+    expect(r).toEqual({ ok: false, error: "El cliente acaba de reenviar el alta: recarga la página para ver sus cambios antes de editar." });
+  });
+
   test("crearAlta sin servicios no manda la clave (funciona sin migración)", async () => {
     s.respuestas = [{ data: { id: "a1" }, error: null }];
     await crearAlta({ cliente: "C", token: "t", creadaPor: "u1" });

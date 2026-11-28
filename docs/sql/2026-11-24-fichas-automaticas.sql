@@ -56,7 +56,7 @@ alter table public.ficha_archivos enable row level security;
 -- 5. Bucket privado de los archivos de las fichas (50 MB por archivo).
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('fichas-clientes', 'fichas-clientes', false, 52428800)
-on conflict (id) do nothing;
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
 
 commit;
 
@@ -64,7 +64,7 @@ commit;
 notify pgrst, 'reload schema';
 
 -- Comprobación (debe devolver 10 filas: 8 columnas, 1 tabla y 1 bucket):
--- select 'columna' as tipo, table_name || '.' || column_name as nombre
+-- select 'columna'::text as tipo, (table_name || '.' || column_name)::text as nombre
 --   from information_schema.columns
 --  where table_schema = 'public'
 --    and (table_name, column_name) in (
@@ -73,7 +73,9 @@ notify pgrst, 'reload schema';
 --      ('alta_clientes','servicios'), ('alta_clientes','editada_por'),
 --      ('alta_clientes','editada_en'), ('alta_clientes','rellenada_por_equipo'))
 -- union all
--- select 'tabla', table_name from information_schema.tables
+-- select 'tabla'::text, table_name::text from information_schema.tables
 --  where table_schema = 'public' and table_name = 'ficha_archivos'
 -- union all
--- select 'bucket', id from storage.buckets where id = 'fichas-clientes';
+-- select 'bucket'::text, (id || ' · public=' || public::text || ' · límite=' || coalesce(file_size_limit::text, 'sin límite'))::text
+--   from storage.buckets where id = 'fichas-clientes';
+-- (la fila del bucket debe decir public=false y límite=52428800)

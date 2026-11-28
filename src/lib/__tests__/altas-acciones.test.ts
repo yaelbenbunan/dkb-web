@@ -135,6 +135,13 @@ describe("enviarAltaAction", () => {
     expect(m.avisarAltaEnviada).toHaveBeenCalledWith({ id: ALTA_ID, cliente: "Nubosoft", primeraVez: true, archivos: 1 });
   });
 
+  test("un reenvío conserva lo guardado de secciones que ya no se piden", async () => {
+    m.getAltaPorToken.mockResolvedValue(alta({ enviada_en: "2026-11-20T10:00:00Z", respuestas: { testimonios: "Muy contentos" } }));
+    const r = await enviarAltaAction(TOKEN, respuestas(), [LOGO]);
+    expect(r).toEqual({ ok: true });
+    expect(m.guardarEnvioAlta.mock.calls[0][1].respuestas).toMatchObject({ testimonios: "Muy contentos", razon_social: "Nubosoft S.L." });
+  });
+
   test("token no válido o alta desactivada: no guarda nada", async () => {
     m.getAltaPorToken.mockResolvedValueOnce(null);
     expect((await enviarAltaAction(TOKEN, respuestas(), [LOGO])).ok).toBe(false);

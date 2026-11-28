@@ -175,6 +175,12 @@ describe("guardarAltaEquipoAction", () => {
     expect(m.crearAlta).not.toHaveBeenCalled();
   });
 
+  test("alta enviada: pasa la fecha de envío leída para detectar un reenvío del cliente", async () => {
+    m.getAltaPorMarca.mockResolvedValue(alta());
+    await guardarAltaEquipoAction(MARCA_ID, respuestas());
+    expect(m.guardarEdicionEquipo.mock.calls[0][3]).toEqual({ enviadaPrevia: alta().enviada_en });
+  });
+
   test("alta enviada y respuesta inválida: error del campo y no guarda", async () => {
     m.getAltaPorMarca.mockResolvedValue(alta());
     const r = await guardarAltaEquipoAction(MARCA_ID, { ...respuestas(), contacto_email: "no-es-un-email" });

@@ -171,16 +171,22 @@ export async function guardarEdicionEquipo(
   altaId: string,
   respuestas: RespuestasAlta,
   usuariaId: string,
-  opciones?: { rellenada?: boolean },
+  opciones?: { rellenada?: boolean; enviadaPrevia?: string | null },
 ): Promise<Escritura> {
   const ahora = new Date().toISOString();
   const cambios: Record<string, unknown> = { respuestas, activa: false, editada_por: usuariaId, editada_en: ahora };
   if (opciones?.rellenada) Object.assign(cambios, { enviada_en: ahora, rellenada_por_equipo: true });
   let consulta = sb().from(TABLA).update(cambios).eq("id", altaId);
   if (opciones?.rellenada) consulta = consulta.is("enviada_en", null);
+  // Alta ya enviada: solo si el cliente no ha reenviado desde que se leyó.
+  else if (opciones?.enviadaPrevia) consulta = consulta.eq("enviada_en", opciones.enviadaPrevia);
   const r = await consulta.select("id");
   if (r.error) return falloEscritura(r.error, "guardarEdicionEquipo", SQL_FICHAS_AUTO);
-  if (!r.data?.length) return { ok: false, error: opciones?.rellenada ? "El cliente acaba de enviar su alta: recarga la página." : "No se encontró el alta." };
+  if (!r.data?.length) {
+    if (opciones?.rellenada) return { ok: false, error: "El cliente acaba de enviar su alta: recarga la página." };
+    if (opciones?.enviadaPrevia) return { ok: false, error: "El cliente acaba de reenviar el alta: recarga la página para ver sus cambios antes de editar." };
+    return { ok: false, error: "No se encontró el alta." };
+  }
   return { ok: true };
 }
 

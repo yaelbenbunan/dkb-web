@@ -60,6 +60,7 @@ export async function unirFichaALeadAction(marcaId: string, leadId: string): Pro
   if (lead.fase !== "cliente") return NO_CLIENTE;
   const marca = await getMarcaPorId(marcaId);
   if (!marca) return { ok: false, error: "Ficha no encontrada." };
+  if (marca.slug === MARCA_DINKBIT_SLUG) return { ok: false, error: "La marca Dinkbit no es una ficha de cliente: no se puede unir a un lead." };
   const res = await unirMarcaALead(marca.id, lead.id);
   if (!res.ok) return res;
   revalidatePath("/panel", "layout");
