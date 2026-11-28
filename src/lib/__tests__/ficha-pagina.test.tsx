@@ -159,6 +159,39 @@ describe("ficha: alta", () => {
   });
 });
 
+describe("ficha: editar el alta y rellenarla nosotros", () => {
+  const enviada = (extra: Record<string, unknown> = {}) => ({
+    id: "a1", token: "T".repeat(43), activa: false, enviada_en: "2026-11-20T10:00:00Z", respuestas: {}, archivos: [], editada_por: null, editada_en: null, ...extra,
+  });
+  test("sin alta: «Rellenar nosotros» junto a «Crear alta», hacia el editor", async () => {
+    await pintar();
+    expect(screen.getByRole("button", { name: "Crear alta" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Rellenar nosotros" })).toHaveAttribute("href", "/panel/nubosoft/ficha/editar");
+  });
+  test("alta sin enviar con el enlace activo: no se ofrece rellenarla", async () => {
+    m.getAltaPorMarca.mockResolvedValue({ id: "a1", token: "T".repeat(43), activa: true, enviada_en: null, respuestas: {}, archivos: [] });
+    await pintar();
+    expect(screen.queryByRole("link", { name: "Rellenar nosotros" })).not.toBeInTheDocument();
+  });
+  test("alta sin enviar y desactivada: se puede rellenar", async () => {
+    m.getAltaPorMarca.mockResolvedValue({ id: "a1", token: "T".repeat(43), activa: false, enviada_en: null, respuestas: {}, archivos: [] });
+    await pintar();
+    expect(screen.getByRole("link", { name: "Rellenar nosotros" })).toBeInTheDocument();
+  });
+  test("alta enviada: botón «Editar» y, si el equipo la editó, quién y cuándo", async () => {
+    m.getAltaPorMarca.mockResolvedValue(enviada({ editada_por: "u1", editada_en: "2026-11-24T10:00:00Z" }));
+    await pintar();
+    expect(screen.getByRole("link", { name: "Editar" })).toHaveAttribute("href", "/panel/nubosoft/ficha/editar");
+    expect(screen.getByText("Editado por Yael el 24/11")).toBeInTheDocument();
+  });
+  test("alta enviada sin editar: «Editar» sin la línea de edición", async () => {
+    m.getAltaPorMarca.mockResolvedValue(enviada());
+    await pintar();
+    expect(screen.getByRole("link", { name: "Editar" })).toBeInTheDocument();
+    expect(screen.queryByText(/Editado por/)).not.toBeInTheDocument();
+  });
+});
+
 describe("ficha: notas", () => {
   test("enseña el editor con el texto y quién lo editó, con dd/mm", async () => {
     m.requireAccesoMarca.mockResolvedValue({

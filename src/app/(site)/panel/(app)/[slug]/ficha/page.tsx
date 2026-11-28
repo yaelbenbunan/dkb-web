@@ -8,7 +8,7 @@ import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
 import { nombreServicio, SERVICIOS } from "@/lib/ventas/proyectos";
 import { DatosAlta } from "../../../_componentes/DatosAlta";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
-import { tarjeta, titulo } from "../../../_componentes/estilos";
+import { botonSecundario, tarjeta, titulo } from "../../../_componentes/estilos";
 import { DelLead } from "./DelLead";
 import { Presupuesto } from "./Presupuesto";
 import { NotasFicha } from "./NotasFicha";
@@ -70,6 +70,9 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
       return null;
     }
   })();
+  // Quién editó el alta por última vez desde el panel. Un fallo no tumba la ficha.
+  const editoraAlta = alta?.editada_por ? await getUsuaria(alta.editada_por).catch(() => null) : null;
+  const editarAlta = `/panel/${marca.slug}/ficha/editar`;
   const conMigracion = Array.isArray(marca.servicios);
   const servicios = conMigracion ? (marca.servicios as string[]) : [];
 
@@ -113,18 +116,35 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
               )}
               . {servicios.length > 0 && `Servicios: ${servicios.map(nombreServicio).join(", ")}.`}
             </p>
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <Link href={editarAlta} style={{ ...botonSecundario, textDecoration: "none" }}>Editar</Link>
+              {alta.editada_en ? (
+                <span style={{ fontSize: 12, color: "#64748b" }}>
+                  Editado por {editoraAlta?.nombre ?? "alguien del equipo"} el {diaMes(alta.editada_en)}
+                </span>
+              ) : (
+                alta.rellenada_por_equipo && <span style={{ fontSize: 12, color: "#64748b" }}>Rellenada por el equipo el {diaMes(alta.enviada_en)}</span>
+              )}
+            </div>
             <DatosAlta alta={alta} descargas={descargas} />
           </>
         ) : (
           <section style={{ ...tarjeta, display: "flex", flexDirection: "column", gap: 10 }}>
             <h2 style={{ ...titulo, margin: 0 }}>Datos del alta</h2>
             <p style={{ margin: 0, fontSize: 14, color: "#475569" }}>
-              {alta
+              {alta && !alta.activa
+                ? "El cliente no llegó a enviar su alta y su enlace está desactivado: podéis rellenarla vosotros."
+                : alta
                 ? "El cliente aún no ha enviado su alta: cuando lo haga, aquí saldrán sus datos fiscales, logos y archivos."
                 : "Este cliente no tiene alta. Créala y mándale el enlace: sus datos fiscales, logos y archivos saldrán aquí cuando la envíe."}
             </p>
             {alta?.activa && <CopiarEnlace enlace={enlaceAlta(alta.token)} />}
-            {!alta && <CrearAlta marcaId={marca.id} />}
+            {(!alta || !alta.activa) && (
+              <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                {!alta && <CrearAlta marcaId={marca.id} />}
+                <Link href={editarAlta} style={{ ...botonSecundario, textDecoration: "none" }}>Rellenar nosotros</Link>
+              </div>
+            )}
             {sinFicha.length > 0 && <VincularAlta marcaId={marca.id} cliente={marca.nombre} altas={sinFicha.map((a) => ({ id: a.id, cliente: a.cliente }))} />}
           </section>
         )}

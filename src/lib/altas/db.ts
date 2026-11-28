@@ -163,16 +163,24 @@ export async function setServiciosAlta(altaId: string, servicios: string[]): Pro
 /**
  * Guarda lo que el equipo ha editado en un alta. En la misma escritura apaga el
  * enlace público (`activa = false`) para que un reenvío del cliente no pise la
- * edición, y deja quién y cuándo.
+ * edición, y deja quién y cuándo. Con `rellenada` (un alta que el cliente no
+ * llegó a enviar y cuyo enlace ya se desactivó), además la da por enviada por
+ * el equipo, solo si sigue sin enviar.
  */
-export async function guardarEdicionEquipo(altaId: string, respuestas: RespuestasAlta, usuariaId: string): Promise<Escritura> {
-  const r = await sb()
-    .from(TABLA)
-    .update({ respuestas, activa: false, editada_por: usuariaId, editada_en: new Date().toISOString() })
-    .eq("id", altaId)
-    .select("id");
+export async function guardarEdicionEquipo(
+  altaId: string,
+  respuestas: RespuestasAlta,
+  usuariaId: string,
+  opciones?: { rellenada?: boolean },
+): Promise<Escritura> {
+  const ahora = new Date().toISOString();
+  const cambios: Record<string, unknown> = { respuestas, activa: false, editada_por: usuariaId, editada_en: ahora };
+  if (opciones?.rellenada) Object.assign(cambios, { enviada_en: ahora, rellenada_por_equipo: true });
+  let consulta = sb().from(TABLA).update(cambios).eq("id", altaId);
+  if (opciones?.rellenada) consulta = consulta.is("enviada_en", null);
+  const r = await consulta.select("id");
   if (r.error) return falloEscritura(r.error, "guardarEdicionEquipo", SQL_FICHAS_AUTO);
-  if (!r.data?.length) return { ok: false, error: "No se encontró el alta." };
+  if (!r.data?.length) return { ok: false, error: opciones?.rellenada ? "El cliente acaba de enviar su alta: recarga la página." : "No se encontró el alta." };
   return { ok: true };
 }
 

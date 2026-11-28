@@ -15,6 +15,7 @@ import {
 import { borrarBorrador, guardarBorrador, interpretarBorrador, leerBorradorCrudo } from "@/lib/altas/borrador";
 import { enviarAltaAction, pedirSubidaAction, quitarArchivoAction } from "./acciones";
 import { subirConUrlFirmada as subir } from "@/lib/subida-firmada";
+import { Ayuda, CampoControl, Etiqueta } from "./Campos";
 
 export interface ArchivoInicial {
   campo: NombreCampoArchivo;
@@ -36,14 +37,10 @@ type ItemArchivo = {
 
 type Valores = Record<string, unknown>;
 
-const MAX_COMPETIDORES = 5;
 const ESPERA_BORRADOR_MS = 800;
 
 /** El borrador solo cambia porque lo escribe esta misma página: no hay nada a lo que suscribirse. */
 const sinSuscripcion = () => () => {};
-
-const claseCampo =
-  "mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-[#0b3ae7] focus:outline-none focus:ring-2 focus:ring-[#0b3ae7]/30";
 
 function tamanoLegible(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
@@ -52,36 +49,6 @@ function tamanoLegible(bytes: number): string {
 
 const esVisible = cumpleCondicion;
 const SIN_SERVICIOS: readonly string[] = [];
-
-function Etiqueta({ campo, htmlFor }: { campo: CampoAlta; htmlFor?: string }) {
-  const contenido = (
-    <>
-      {campo.etiqueta}
-      {campo.obligatorio && (
-        <span className="text-[#0b3ae7]" aria-hidden>
-          {" "}
-          *
-        </span>
-      )}
-      {campo.obligatorio && <span className="sr-only"> (obligatorio)</span>}
-    </>
-  );
-  return htmlFor ? (
-    <label htmlFor={htmlFor} className="block text-base font-semibold text-slate-900">
-      {contenido}
-    </label>
-  ) : (
-    <legend className="block text-base font-semibold text-slate-900">{contenido}</legend>
-  );
-}
-
-function Ayuda({ campo }: { campo: CampoAlta }) {
-  return campo.ayuda ? (
-    <p id={`${campo.id}-ayuda`} className="mt-1 text-sm text-slate-600">
-      {campo.ayuda}
-    </p>
-  ) : null;
-}
 
 export function FormularioAlta({
   token,
@@ -222,233 +189,63 @@ export function FormularioAlta({
   }
 
   function control(campo: CampoAlta) {
+    if (campo.tipo !== "archivos") return <CampoControl campo={campo} valor={valores[campo.id]} poner={poner} />;
     const id = `campo-${campo.id}`;
-    const valor = valores[campo.id];
-    const describedBy = campo.ayuda ? `${campo.id}-ayuda` : undefined;
-    switch (campo.tipo) {
-      case "texto":
-      case "email":
-      case "telefono":
-      case "url":
-        return (
-          <div id={id}>
-            <Etiqueta campo={campo} htmlFor={`${id}-input`} />
-            <Ayuda campo={campo} />
-            <input
-              id={`${id}-input`}
-              type={campo.tipo === "texto" ? "text" : campo.tipo === "telefono" ? "tel" : campo.tipo}
-              inputMode={campo.tipo === "url" ? "url" : undefined}
-              value={typeof valor === "string" ? valor : ""}
-              onChange={(e) => poner(campo.id, e.target.value)}
-              maxLength={campo.tipo === "url" ? 500 : (campo.max ?? 200)}
-              placeholder={campo.placeholder}
-              aria-describedby={describedBy}
-              aria-required={campo.obligatorio || undefined}
-              autoComplete={campo.tipo === "email" ? "email" : campo.tipo === "telefono" ? "tel" : "off"}
-              className={claseCampo}
-            />
-          </div>
-        );
-      case "textoLargo":
-        return (
-          <div id={id}>
-            <Etiqueta campo={campo} htmlFor={`${id}-input`} />
-            <Ayuda campo={campo} />
-            <textarea
-              id={`${id}-input`}
-              rows={4}
-              value={typeof valor === "string" ? valor : ""}
-              onChange={(e) => poner(campo.id, e.target.value)}
-              maxLength={campo.max ?? 4000}
-              placeholder={campo.placeholder}
-              aria-describedby={describedBy}
-              aria-required={campo.obligatorio || undefined}
-              className={claseCampo}
-            />
-          </div>
-        );
-      case "opcion":
-      case "siNo": {
-        const opciones = campo.tipo === "siNo" ? [{ valor: true, etiqueta: "Sí" }, { valor: false, etiqueta: "No" }] : (campo.opciones ?? []);
-        return (
-          <fieldset id={id} aria-describedby={describedBy}>
-            <Etiqueta campo={campo} />
-            <Ayuda campo={campo} />
-            <div className={`mt-2 flex gap-2 ${campo.tipo === "siNo" ? "flex-row" : "flex-col sm:flex-row sm:flex-wrap"}`}>
-              {opciones.map((o) => {
-                const marcada = valor === o.valor;
-                return (
-                  <label
-                    key={String(o.valor)}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-base ${
-                      marcada ? "border-[#0b3ae7] bg-[#0b3ae7]/5 font-semibold text-slate-900" : "border-slate-300 bg-white text-slate-800"
-                    }`}
+    const nombreCampo = campo.archivo as NombreCampoArchivo;
+    const config = CAMPOS_ARCHIVO[nombreCampo];
+    const propios = archivos.filter((a) => a.campo === nombreCampo);
+    const llenos = propios.filter((a) => a.estado !== "error").length >= config.maxArchivos;
+    return (
+      <div id={id}>
+        <Etiqueta campo={campo} htmlFor={`${id}-input`} />
+        <Ayuda campo={campo} />
+        <p className="mt-1 text-sm text-slate-600">Formatos: {config.formatos}. Máximo 50 MB por archivo.</p>
+        <label
+          className={`mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#0b3ae7] bg-white px-4 py-2.5 text-base font-semibold text-[#0b3ae7] hover:bg-[#0b3ae7]/5 ${
+            llenos ? "pointer-events-none opacity-50" : ""
+          }`}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path d="M12 16V4m0 0l-5 5m5-5l5 5M4 20h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {propios.length ? "Añadir más archivos" : "Elegir archivos"}
+          <input
+            id={`${id}-input`}
+            type="file"
+            multiple
+            accept={aceptAttr(nombreCampo)}
+            disabled={llenos}
+            className="sr-only"
+            onChange={(e) => {
+              void anadirArchivos(nombreCampo, e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {propios.length > 0 && (
+          <ul className="mt-3 space-y-2">
+            {propios.map((a) => (
+              <li key={a.clave} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{a.nombre}</span>
+                <span className="text-slate-600">{tamanoLegible(a.tamano)}</span>
+                {a.estado === "subiendo" && <span className="text-slate-700">Subiendo… {a.progreso}%</span>}
+                {a.estado === "listo" && <span className="font-semibold text-emerald-700">Subido</span>}
+                {a.estado !== "subiendo" && (
+                  <button
+                    type="button"
+                    onClick={() => quitar(a)}
+                    className="font-semibold text-slate-700 underline underline-offset-2 hover:text-red-700"
                   >
-                    <input
-                      type="radio"
-                      name={campo.id}
-                      checked={marcada}
-                      onChange={() => poner(campo.id, o.valor)}
-                      className="h-4 w-4 accent-[#0b3ae7]"
-                    />
-                    {o.etiqueta}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        );
-      }
-      case "casillas": {
-        const marcadas = Array.isArray(valor) ? (valor as string[]) : [];
-        return (
-          <fieldset id={id} aria-describedby={describedBy}>
-            <Etiqueta campo={campo} />
-            <Ayuda campo={campo} />
-            <p className="mt-1 text-sm text-slate-600">Puedes marcar varias.</p>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              {(campo.opciones ?? []).map((o) => {
-                const marcada = marcadas.includes(o.valor);
-                return (
-                  <label
-                    key={o.valor}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-base ${
-                      marcada ? "border-[#0b3ae7] bg-[#0b3ae7]/5 font-semibold text-slate-900" : "border-slate-300 bg-white text-slate-800"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={marcada}
-                      onChange={(e) => poner(campo.id, e.target.checked ? [...marcadas, o.valor] : marcadas.filter((m) => m !== o.valor))}
-                      className="h-4 w-4 accent-[#0b3ae7]"
-                    />
-                    {o.etiqueta}
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        );
-      }
-      case "consentimiento":
-        return (
-          <div id={id}>
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-300 bg-white p-4">
-              <input
-                type="checkbox"
-                checked={valor === true}
-                onChange={(e) => poner(campo.id, e.target.checked)}
-                aria-required={campo.obligatorio || undefined}
-                className="mt-1 h-4 w-4 shrink-0 accent-[#0b3ae7]"
-              />
-              <span className="text-base text-slate-900">
-                {campo.etiqueta}
-                {campo.obligatorio && (
-                  <span className="text-[#0b3ae7]" aria-hidden>
-                    {" "}
-                    *
-                  </span>
+                    Quitar
+                  </button>
                 )}
-              </span>
-            </label>
-          </div>
-        );
-      case "competencia": {
-        const filas = Array.isArray(valor) ? (valor as { nombre?: string; web?: string }[]) : [];
-        const visibles = Array.from({ length: MAX_COMPETIDORES }, (_, i) => filas[i] ?? { nombre: "", web: "" });
-        const cambiar = (i: number, clave: "nombre" | "web", texto: string) =>
-          poner(
-            campo.id,
-            visibles.map((f, j) => (j === i ? { ...f, [clave]: texto } : f)),
-          );
-        return (
-          <fieldset id={id} aria-describedby={describedBy}>
-            <Etiqueta campo={campo} />
-            <Ayuda campo={campo} />
-            <div className="mt-2 space-y-2">
-              {visibles.map((f, i) => (
-                <div key={i} className="grid gap-2 sm:grid-cols-2">
-                  <input
-                    aria-label={`Competidor ${i + 1}: nombre`}
-                    placeholder={`Competidor ${i + 1}`}
-                    value={f.nombre ?? ""}
-                    maxLength={120}
-                    onChange={(e) => cambiar(i, "nombre", e.target.value)}
-                    className={`${claseCampo} mt-0`}
-                  />
-                  <input
-                    aria-label={`Competidor ${i + 1}: web`}
-                    placeholder="Web"
-                    inputMode="url"
-                    value={f.web ?? ""}
-                    maxLength={500}
-                    onChange={(e) => cambiar(i, "web", e.target.value)}
-                    className={`${claseCampo} mt-0`}
-                  />
-                </div>
-              ))}
-            </div>
-          </fieldset>
-        );
-      }
-      case "archivos": {
-        const nombreCampo = campo.archivo as NombreCampoArchivo;
-        const config = CAMPOS_ARCHIVO[nombreCampo];
-        const propios = archivos.filter((a) => a.campo === nombreCampo);
-        const llenos = propios.filter((a) => a.estado !== "error").length >= config.maxArchivos;
-        return (
-          <div id={id}>
-            <Etiqueta campo={campo} htmlFor={`${id}-input`} />
-            <Ayuda campo={campo} />
-            <p className="mt-1 text-sm text-slate-600">Formatos: {config.formatos}. Máximo 50 MB por archivo.</p>
-            <label
-              className={`mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#0b3ae7] bg-white px-4 py-2.5 text-base font-semibold text-[#0b3ae7] hover:bg-[#0b3ae7]/5 ${
-                llenos ? "pointer-events-none opacity-50" : ""
-              }`}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-                <path d="M12 16V4m0 0l-5 5m5-5l5 5M4 20h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {propios.length ? "Añadir más archivos" : "Elegir archivos"}
-              <input
-                id={`${id}-input`}
-                type="file"
-                multiple
-                accept={aceptAttr(nombreCampo)}
-                disabled={llenos}
-                className="sr-only"
-                onChange={(e) => {
-                  void anadirArchivos(nombreCampo, e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            {propios.length > 0 && (
-              <ul className="mt-3 space-y-2">
-                {propios.map((a) => (
-                  <li key={a.clave} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm">
-                    <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{a.nombre}</span>
-                    <span className="text-slate-600">{tamanoLegible(a.tamano)}</span>
-                    {a.estado === "subiendo" && <span className="text-slate-700">Subiendo… {a.progreso}%</span>}
-                    {a.estado === "listo" && <span className="font-semibold text-emerald-700">Subido</span>}
-                    {a.estado !== "subiendo" && (
-                      <button
-                        type="button"
-                        onClick={() => quitar(a)}
-                        className="font-semibold text-slate-700 underline underline-offset-2 hover:text-red-700"
-                      >
-                        Quitar
-                      </button>
-                    )}
-                    {a.estado === "error" && <p className="basis-full text-sm font-medium text-red-700">{a.error}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        );
-      }
-    }
+                {a.estado === "error" && <p className="basis-full text-sm font-medium text-red-700">{a.error}</p>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
   }
 
   return (

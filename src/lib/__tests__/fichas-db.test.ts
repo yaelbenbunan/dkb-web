@@ -126,6 +126,15 @@ describe("altas", () => {
     expect(typeof v.editada_en).toBe("string");
   });
 
+  test("guardarEdicionEquipo con rellenada: la da por enviada por el equipo, solo si seguía sin enviar", async () => {
+    s.respuestas = [{ data: [{ id: "a1" }], error: null }];
+    expect(await guardarEdicionEquipo("a1", { nombre: "x" } as never, "u1", { rellenada: true })).toEqual({ ok: true });
+    const v = s.consultas[0].valores as Record<string, unknown>;
+    expect(v).toMatchObject({ activa: false, editada_por: "u1", rellenada_por_equipo: true });
+    expect(typeof v.enviada_en).toBe("string");
+    expect(s.consultas[0].filtros).toContainEqual(["is", "enviada_en", null]);
+  });
+
   test("crearAlta sin servicios no manda la clave (funciona sin migración)", async () => {
     s.respuestas = [{ data: { id: "a1" }, error: null }];
     await crearAlta({ cliente: "C", token: "t", creadaPor: "u1" });

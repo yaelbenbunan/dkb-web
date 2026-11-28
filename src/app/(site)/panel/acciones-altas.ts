@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { crearAlta, getAltaPorId, getAltaPorMarca, listAltas, setAltaActiva, vincularAltaMarca, type AltaCliente } from "@/lib/altas/db";
+import { crearAlta, getAltaPorId, getAltaPorMarca, guardarEdicionEquipo, listAltas, setAltaActiva, vincularAltaMarca, type AltaCliente } from "@/lib/altas/db";
+import { ALTA_SIN_ENVIAR_EQUIPO, conservarFueraDelFormulario } from "@/lib/altas/edicion";
+import { leerRespuestasAlta } from "@/lib/altas/preguntas";
+import { serviciosDeAlta } from "@/lib/altas/servicios";
 import { enlaceAlta, generarTokenAlta } from "@/lib/altas/token";
 import { requireUsuaria } from "@/lib/ventas/auth";
 import { crearMarca, getMarcaPorId, listMarcas, setServiciosMarca, type Marca } from "@/lib/ventas/db";
@@ -139,4 +142,58 @@ export async function vincularAltaAction(marcaId: string, altaId: string): Promi
   revalidatePath(RUTA);
   revalidatePath(`${RUTA}/${alta.id}`);
   return { ok: true, mensaje: "Alta unida a la ficha.", enlace: { href: `/panel/${marca.slug}/ficha`, texto: "Ver ficha" } };
+}
+
+/**
+ * El equipo guarda el alta desde la ficha, con los mismos campos y la misma
+ * validación que el formulario del cliente (los archivos van por Archivos).
+ * - Sin alta («Rellenar nosotros»): la crea unida a la ficha, ya enviada, sin
+ *   enlace activo y marcada como rellenada por el equipo.
+ * - Con alta sin enviar y enlace activo: no se toca (el cliente aún puede
+ *   estar rellenándola). Con el enlace ya desactivado, el equipo la rellena.
+ * - Con alta enviada: guarda la edición, deja quién y cuándo, y apaga el
+ *   enlace público para que un reenvío del cliente no la sustituya.
+ */
+export async function guardarAltaEquipoAction(marcaId: string, respuestas: unknown): Promise<ResultadoAccion> {
+  const usuaria = await requireUsuaria("equipo");
+  const marca = typeof marcaId === "string" ? await getMarcaPorId(marcaId) : null;
+  if (!marca) return { ok: false, error: "Cliente no encontrado." };
+  const alta = await getAltaPorMarca(marca.id);
+  const ficha = `/panel/${marca.slug}/ficha`;
+  const volver = { href: ficha, texto: "Volver a la ficha" };
+
+  if (!alta) {
+    const servicios = serviciosDe(marca.servicios);
+    const leidas = leerRespuestasAlta(respuestas, servicios);
+    if (!leidas.ok) return { ok: false, error: leidas.error };
+    const res = await crearAlta({
+      cliente: marca.nombre.slice(0, MAX_CLIENTE),
+      token: generarTokenAlta(),
+      creadaPor: usuaria.id,
+      marcaId: marca.id,
+      rellenadaPorEquipo: true,
+      activa: false,
+      enviadaEn: new Date().toISOString(),
+      respuestas: leidas.datos,
+      ...(servicios.length ? { servicios } : {}),
+    });
+    if (!res.ok) return res;
+    revalidatePath(ficha);
+    revalidatePath(RUTA);
+    return { ok: true, mensaje: "Guardado. El alta queda rellenada por el equipo.", enlace: volver };
+  }
+
+  const rellenada = !alta.enviada_en;
+  if (rellenada && alta.activa) return { ok: false, error: ALTA_SIN_ENVIAR_EQUIPO };
+  const servicios = await serviciosDeAlta(alta);
+  const leidas = leerRespuestasAlta(respuestas, servicios);
+  if (!leidas.ok) return { ok: false, error: leidas.error };
+  const datos = conservarFueraDelFormulario(alta.respuestas, leidas.datos, servicios);
+  const res = rellenada ? await guardarEdicionEquipo(alta.id, datos, usuaria.id, { rellenada: true }) : await guardarEdicionEquipo(alta.id, datos, usuaria.id);
+  if (!res.ok) return res;
+  revalidatePath(ficha);
+  revalidatePath(RUTA);
+  revalidatePath(`${RUTA}/${alta.id}`);
+  if (rellenada) return { ok: true, mensaje: "Guardado. El alta queda rellenada por el equipo.", enlace: volver };
+  return { ok: true, mensaje: "Guardado. El enlace del cliente queda desactivado para que no sustituya estos cambios.", enlace: volver };
 }

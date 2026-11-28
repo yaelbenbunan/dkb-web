@@ -28,9 +28,8 @@ import {
 } from "@/lib/altas/db";
 import { reservarFirma } from "@/lib/altas/pendientes";
 import { campoArchivoVisible, camposVisibles, leerRespuestasAlta } from "@/lib/altas/preguntas";
-import { serviciosEfectivos } from "@/lib/altas/servicios";
+import { serviciosDeAlta } from "@/lib/altas/servicios";
 import { esFormatoTokenAlta } from "@/lib/altas/token";
-import { getMarcaPorId } from "@/lib/ventas/db";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 
 /**
@@ -47,19 +46,6 @@ async function altaActiva(token: unknown): Promise<AltaCliente | null> {
   if (!esFormatoTokenAlta(token)) return null;
   const alta = await getAltaPorToken(token);
   return alta?.activa ? alta : null;
-}
-
-/**
- * Los servicios que deciden qué secciones se piden: se calculan aquí, en el
- * servidor (alta + ficha unida), nunca se aceptan del navegador. Si la ficha
- * no se puede leer, cuentan los del alta.
- */
-async function serviciosDeAlta(alta: AltaCliente): Promise<string[]> {
-  const marca = alta.marca_id ? await getMarcaPorId(alta.marca_id).catch((e: unknown) => {
-    console.error("[altas] no se pudo leer la ficha del alta", e);
-    return null;
-  }) : null;
-  return serviciosEfectivos(alta, marca);
 }
 
 /** El nombre original solo se enseña (panel y descarga): sin control, recortado. */
