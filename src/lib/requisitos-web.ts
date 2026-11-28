@@ -44,6 +44,11 @@ export function tipoCasaConExtension(extension: string, tipo: unknown): boolean 
   return MIMES_GENERICOS.has(t) || (MIMES[extension] ?? []).includes(t);
 }
 
+/** Firmas de subida por IP cada 10 min: logo + 5 fotos y un par de
+ *  reintentos; más es una ráfaga. Vive aquí y no en la acción porque un
+ *  archivo "use server" solo puede exportar funciones async. */
+export const MAX_FIRMAS_POR_IP = 8;
+
 /** Tope diario de todo el formulario (todas las IP juntas). */
 export const MAX_ARCHIVOS_DIA = 300;
 export const MAX_BYTES_DIA = 2 * 1024 * 1024 * 1024;

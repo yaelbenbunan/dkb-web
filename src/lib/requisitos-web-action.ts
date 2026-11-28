@@ -6,6 +6,7 @@ import { esEnvioDeBot, MENSAJE_BOT } from "@/lib/antispam";
 import {
   CAMPOS_REQUISITOS,
   ERROR_CUPO_DIA,
+  MAX_FIRMAS_POR_IP,
   cabeEnElDia,
   diaDeCarpeta,
   extraConRequisitos,
@@ -45,8 +46,6 @@ export type SubidaRequisito = { ok: true; ruta: string; url: string } | { ok: fa
 export type ResultadoRequisitos = { ok: true } | { ok: false; error: string; campo?: string };
 
 /** Memoria de instancia: freno contra ráfagas, no garantía (ver crearLimitador). */
-/** Logo + 5 fotos y un par de reintentos: más es una ráfaga. */
-export const MAX_FIRMAS_POR_IP = 8;
 const permitirFirma = crearLimitador({ max: MAX_FIRMAS_POR_IP, ventanaMs: 10 * 60 * 1000 });
 const permitirEnvio = crearLimitador({ max: 5, ventanaMs: 10 * 60 * 1000 });
 

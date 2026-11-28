@@ -33,8 +33,8 @@ vi.mock("@/lib/whatsapp/aviso-email", () => ({ enviarAvisoRequisitosWeb: m.avisa
 vi.mock("@/lib/antispam", () => ({ esEnvioDeBot: m.esEnvioDeBot, MENSAJE_BOT: "No hemos podido verificar el envío." }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": m.ip }) }));
 
-import { enviarRequisitosAction, MAX_FIRMAS_POR_IP, pedirSubidaRequisitosAction } from "../requisitos-web-action";
-import { historialRequisitos, MAX_ARCHIVOS_DIA } from "../requisitos-web";
+import { enviarRequisitosAction, pedirSubidaRequisitosAction } from "../requisitos-web-action";
+import { historialRequisitos, MAX_ARCHIVOS_DIA, MAX_FIRMAS_POR_IP } from "../requisitos-web";
 
 const ENVIO = "11111111-2222-4333-8444-555555555555";
 const UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
