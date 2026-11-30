@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useAccionesCampana } from "./AccionesCampana";
 import type { LeadRow } from "@/lib/imagina-leads";
+import { casaEtiqueta, opcionesEtiqueta } from "@/lib/filtro-etiquetas";
 
 function chipStyle(active: boolean): React.CSSProperties {
   return {
@@ -64,6 +65,7 @@ export function StepRecipients({
   const [statusFilter, setStatusFilter] = useState("todos");
   const [campaignFilter, setCampaignFilter] = useState("todos");
   const [channelFilter, setChannelFilter] = useState("todos");
+  const [tagFilter, setTagFilter] = useState("todos");
   const [testEmails, setTestEmails] = useState("");
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [testPending, startTest] = useTransition();
@@ -71,12 +73,14 @@ export function StepRecipients({
   const statuses = distinct(emailableLeads.map((l) => l.status));
   const campaigns = distinct(emailableLeads.map((l) => l.campaign));
   const channels = distinct(emailableLeads.map((l) => l.channel));
+  const tags = opcionesEtiqueta(emailableLeads);
 
   const filtered = emailableLeads.filter(
     (l) =>
       (statusFilter === "todos" || l.status === statusFilter) &&
       (campaignFilter === "todos" || l.campaign === campaignFilter) &&
-      (channelFilter === "todos" || l.channel === channelFilter),
+      (channelFilter === "todos" || l.channel === channelFilter) &&
+      casaEtiqueta(l, tagFilter),
   );
 
   const allSelected = filtered.length > 0 && filtered.every((l) => selected.has(l.id));
@@ -117,6 +121,7 @@ export function StepRecipients({
         <FilterRow label="Estado" value={statusFilter} options={statuses} onChange={setStatusFilter} />
         <FilterRow label="Campaña" value={campaignFilter} options={campaigns} onChange={setCampaignFilter} />
         <FilterRow label="Canal" value={channelFilter} options={channels} onChange={setChannelFilter} />
+        {tags.length > 0 && <FilterRow label="Etiqueta" value={tagFilter} options={tags} onChange={setTagFilter} />}
       </div>
 
       <p style={{ fontSize: 12, color: "#94a3b8", margin: 0 }}>
@@ -153,12 +158,13 @@ export function StepRecipients({
               <th style={th}>Estado</th>
               <th style={th}>Canal</th>
               <th style={th}>Campaña</th>
+              <th style={th}>Etiquetas</th>
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={6} style={{ ...td, textAlign: "center", color: "#94a3b8", padding: 24 }}>
+                <td colSpan={7} style={{ ...td, textAlign: "center", color: "#94a3b8", padding: 24 }}>
                   No hay destinatarios que cumplan estos filtros.
                 </td>
               </tr>
@@ -181,6 +187,7 @@ export function StepRecipients({
                   <td style={td}>{l.status || "—"}</td>
                   <td style={td}>{l.channel || "—"}</td>
                   <td style={td}>{l.campaign || "—"}</td>
+                  <td style={td}>{l.etiquetas?.length ? l.etiquetas.join(", ") : "—"}</td>
                 </tr>
               );
             })}

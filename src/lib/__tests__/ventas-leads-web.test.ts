@@ -293,11 +293,11 @@ describe("ids nuevos y viejos", () => {
 describe("destinatarios de campañas", () => {
   test("listEmailableLeads devuelve la forma LeadRow, con status = fase", async () => {
     m.listarLeadsEmailables.mockResolvedValue([
-      { id: "v1", negocio: "Clínica", contacto: "Ana", email: "a@x.es", telefono: null, fase: "interesado", canal: "Meta", campana: "kd", consentimiento: true, email_estado: null, archivado: false, extra: {}, created_at: "2026-10-01" },
+      { id: "v1", negocio: "Clínica", contacto: "Ana", email: "a@x.es", telefono: null, fase: "interesado", canal: "Meta", campana: "kd", consentimiento: true, email_estado: null, archivado: false, etiquetas: ["clientes"], extra: {}, created_at: "2026-10-01" },
     ]);
     const [l] = await listEmailableLeads({ status: "interesado" });
     expect(m.listarLeadsEmailables).toHaveBeenCalledWith("m-dink", { fase: "interesado", campana: undefined, canal: undefined });
-    expect(l).toMatchObject({ id: "v1", name: "Ana", business_name: "Clínica", email: "a@x.es", status: "interesado", channel: "Meta", campaign: "kd", consent: true, archived: false });
+    expect(l).toMatchObject({ id: "v1", name: "Ana", business_name: "Clínica", email: "a@x.es", status: "interesado", channel: "Meta", campaign: "kd", consent: true, archived: false, etiquetas: ["clientes"] });
   });
 
   test("sin la migración, los de imagina_leads", async () => {

@@ -469,6 +469,7 @@ export function aLeadRow(l: Lead): LeadRow {
     email_message_id: l.email_mensaje_id ?? null,
     email_updated_at: l.email_actualizado_at ?? null,
     consent: l.consentimiento ?? null,
+    etiquetas: l.etiquetas ?? [],
     ids_alternativos: [l.id_externo, ...(l.ids_externos ?? [])].filter((x): x is string => Boolean(x)),
   };
 }

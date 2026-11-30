@@ -68,6 +68,8 @@ export interface LeadRow {
    *  imagina_leads, el del preview). Las campañas programadas antes de unificar
    *  el CRM guardan esos ids. */
   ids_alternativos?: string[];
+  /** Solo en leads de ventas: sus etiquetas, para segmentar campañas. */
+  etiquetas?: string[];
 }
 
 export interface SaveLeadInput {
