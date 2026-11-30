@@ -216,6 +216,13 @@ describe("orden de «Mi día»", () => {
     expect(order.mock.calls).toEqual([["proximo_seguimiento"], ["proximo_seguimiento_hora", { ascending: true, nullsFirst: false }]]);
   });
 
+  test("la marca de los seguimientos se embebe por marca_id (hay dos relaciones leads↔marcas)", async () => {
+    builderQueRegistraOrder();
+    await listSeguimientosUsuaria("u1", "2026-10-10");
+    const select = (fromMock.mock.results[0].value as { select: ReturnType<typeof vi.fn> }).select;
+    expect(select).toHaveBeenCalledWith("*, marca:ventas_marcas!marca_id(nombre,slug)");
+  });
+
   test("las tareas van por fecha y luego por hora, con las sin hora al final", async () => {
     const order = builderQueRegistraOrder();
     await listTareasUsuaria("u1");

@@ -709,7 +709,10 @@ export async function listSeguimientosUsuaria(usuariaId: string, hasta: string):
     todas((d, h) => {
       let q = db()
         .from("ventas_leads")
-        .select("*, marca:ventas_marcas(nombre,slug)")
+        // `!marca_id`: desde las fichas automáticas hay dos relaciones entre
+        // leads y marcas (marca_id y ventas_marcas.lead_origen_id) y sin la
+        // pista PostgREST no sabe cuál usar (PGRST201).
+        .select("*, marca:ventas_marcas!marca_id(nombre,slug)")
         .eq("asignada_a", usuariaId)
         .lte("proximo_seguimiento", hasta)
         .in("fase", [...FASES_ACTIVAS])
