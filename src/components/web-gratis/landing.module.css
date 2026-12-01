@@ -1,6 +1,13 @@
-/* Landing /web-gratis. Azul de dinkbit de fondo con blanco encima (7,57:1);
-   el marino #061c6f es la segunda superficie. Nada de amarillo ni naranja. */
+/* Landing /web-gratis. El azul es el del logo, #057cf6. El blanco encima da
+   unos 4:1: vale para letra grande (desde 24px, o 18,7px en negrita) y no para
+   texto pequeño, que va sobre el oscuro de marca #0f172a o en oscuro sobre
+   blanco. Nada de amarillo ni naranja. */
 
+/* El rebote del scroll enseña el fondo de la página: azul, no el negro del tema */
+:global(html):has(.rejilla),
+:global(html):has(.rejilla) :global(body) {
+  background: #057cf6;
+}
 .rejilla {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -28,7 +35,7 @@
   font-size: 1.28em;
   padding: 0.07em 0.12em 0.09em 0.07em;
   background: #fff;
-  color: #0b3ae7;
+  color: #057cf6;
   border-radius: 0.08em;
   transform-origin: left center;
   animation: sello 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
@@ -49,10 +56,13 @@
 }
 .bajada {
   max-width: 40rem;
-  margin-top: 0.9rem;
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  background: #0f172a;
   font-size: 1rem;
   line-height: 1.35;
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 .bajada strong {
   font-weight: 800;
@@ -63,8 +73,6 @@
 }
 .resto {
   min-width: 0;
-  /* Hueco para la barra fija del móvil. */
-  padding-bottom: 6rem;
 }
 
 /* Webs en movimiento, de frente */
@@ -96,19 +104,19 @@
   overflow: hidden;
   border-radius: 0.9rem;
   background: #fff;
-  box-shadow: 0 18px 40px -18px rgba(3, 12, 60, 0.75);
+  box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.75);
 }
 .barra {
   display: flex;
   gap: 0.35rem;
   padding: 0.6rem 0.8rem;
-  background: #061c6f;
+  background: #0f172a;
 }
 .barra i {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  background: #8fabff;
+  background: #8cc4ff;
 }
 .pantalla {
   position: relative;
@@ -116,7 +124,8 @@
 }
 .pie {
   padding: 0.5rem 1rem 0;
-  font-size: 1rem;
+  font-size: 1.25rem;
+  font-weight: 700;
 }
 
 .seccion {
@@ -163,6 +172,10 @@
   line-height: 1.4;
   text-wrap: pretty;
 }
+.pasos p {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
 .claro {
   display: grid;
   gap: 1rem;
@@ -174,13 +187,13 @@
 }
 .blanco {
   background: #fff;
-  color: #0b3ae7;
+  color: #057cf6;
 }
 .blanco p {
   color: #0f172a;
 }
 .marino {
-  background: #061c6f;
+  background: #0f172a;
   color: #fff;
 }
 @container (min-width: 36rem) {
@@ -192,7 +205,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
-  padding: 4rem 1rem 1.5rem;
+  margin-top: 4rem;
+  /* Abajo, hueco para la barra fija del móvil. */
+  padding: 1.5rem 1rem 7rem;
+  background: #0f172a;
   font-size: 0.95rem;
 }
 .legal nav {
@@ -250,9 +266,13 @@
     height: 100svh;
     padding: 1rem 1.5rem 1rem 1rem;
   }
+  /* El pie oscuro llega hasta el borde, por debajo del cuestionario */
+  .legal {
+    margin-right: calc(-1 * var(--lateral));
+    padding-bottom: 1.5rem;
+  }
   .resto {
     grid-area: 2 / 1;
-    padding-bottom: 0;
   }
   /* Las webs pasan por detrás del cuestionario */
   .carril {

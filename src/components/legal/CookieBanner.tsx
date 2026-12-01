@@ -107,12 +107,12 @@ function BannerCompacto({
   onConfigure: () => void;
 }) {
   const boton =
-    "h-11 flex-1 whitespace-nowrap rounded-lg bg-white px-4 text-sm font-bold text-[#061c6f] hover:bg-[#dbe4ff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#8fabff]";
+    "h-11 flex-1 whitespace-nowrap rounded-lg bg-white px-4 text-sm font-bold text-[#0f172a] hover:bg-[#cfe6ff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#8cc4ff]";
   return (
     <div
       role="dialog"
       aria-label="Aviso de cookies"
-      className="fixed inset-x-0 bottom-0 z-50 bg-[#061c6f] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-white"
+      className="fixed inset-x-0 bottom-0 z-50 bg-[#0f172a] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-white"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
         <p className="text-[13px] leading-snug sm:flex-1 sm:text-sm">

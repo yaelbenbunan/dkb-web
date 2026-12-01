@@ -31,11 +31,12 @@ type CampoTexto = { [K in keyof Respuestas]: Respuestas[K] extends string ? K : 
 type Contacto = { nombre: string; empresa: string; telefono: string; email: string; acepta: boolean; consent: boolean };
 
 const claseCampo =
-  "mt-1 block w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-[#0b3ae7] focus:outline-none focus:ring-2 focus:ring-[#0b3ae7]/30";
+  "mt-1 block w-full rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-[#057cf6] focus:outline-none focus:ring-2 focus:ring-[#057cf6]/30";
 const claseOpcion =
-  "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left text-lg font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0b3ae7]/40";
-const opcionLibre = "border-slate-300 bg-white text-slate-900 hover:border-[#0b3ae7] hover:bg-[#eef2ff]";
-const opcionMarcada = "border-[#0b3ae7] bg-[#0b3ae7] text-white";
+  "flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border-2 px-4 py-3 text-left text-lg font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#057cf6]/40";
+const opcionLibre = "border-slate-300 bg-white text-slate-900 hover:border-[#057cf6] hover:bg-[#e6f2ff]";
+// Blanco sobre el oscuro de marca: sobre el azul del logo no se leería a este tamaño.
+const opcionMarcada = "border-[#0f172a] bg-[#0f172a] text-white";
 
 export function Cuestionario() {
   const envioId = useRef("");
@@ -247,7 +248,7 @@ export function Cuestionario() {
                     setError(null);
                     setR((v) => ({ ...v, estilo: o.valor }));
                   }}
-                  className={`min-h-[44px] rounded-full border-2 px-4 text-base font-bold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0b3ae7]/40 ${r.estilo === o.valor ? opcionMarcada : opcionLibre}`}
+                  className={`min-h-[44px] rounded-full border-2 px-4 text-base font-bold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#057cf6]/40 ${r.estilo === o.valor ? opcionMarcada : opcionLibre}`}
                 >
                   {o.etiqueta}
                 </button>
@@ -271,10 +272,10 @@ export function Cuestionario() {
         return (
           <>
             <ul className="mt-4 space-y-2 text-lg leading-snug text-slate-900">
-              <li className="rounded-xl bg-[#eef2ff] px-4 py-3">
-                <strong className="text-[#0b3ae7]">Gratis:</strong> la propuesta de tu página principal. Te la enseñamos sin compromiso.
+              <li className="rounded-xl bg-[#e6f2ff] px-4 py-3">
+                <strong>Gratis:</strong> la propuesta de tu página principal. Te la enseñamos sin compromiso.
               </li>
-              <li className="rounded-xl bg-[#061c6f] px-4 py-3 text-white">
+              <li className="rounded-xl bg-[#0f172a] px-4 py-3 text-white">
                 <strong>Con coste:</strong> hacer la web completa. Te pasamos presupuesto y tú decides.
               </li>
             </ul>
@@ -295,22 +296,22 @@ export function Cuestionario() {
                 checked={c.acepta}
                 onChange={(e) => setC((v) => ({ ...v, acepta: e.target.checked }))}
                 aria-invalid={error?.campo === "acepta" || undefined}
-                className="h-5 w-5 shrink-0 accent-[#0b3ae7]"
+                className="h-5 w-5 shrink-0 accent-[#057cf6]"
               />
               <span>
                 He leído y acepto las{" "}
-                <a href={WEB_GRATIS_CONDICIONES_PATH} target="_blank" rel="noopener" className="font-semibold text-[#0b3ae7] underline">
+                <a href={WEB_GRATIS_CONDICIONES_PATH} target="_blank" rel="noopener" className="font-semibold text-slate-900 underline decoration-[#057cf6] decoration-2 underline-offset-2">
                   condiciones
                 </a>{" "}
                 y la{" "}
-                <a href="/privacidad" target="_blank" rel="noopener" className="font-semibold text-[#0b3ae7] underline">
+                <a href="/privacidad" target="_blank" rel="noopener" className="font-semibold text-slate-900 underline decoration-[#057cf6] decoration-2 underline-offset-2">
                   política de privacidad
                 </a>
                 .
               </span>
             </label>
             <label className="mt-2 flex items-start gap-2.5 text-sm leading-snug text-slate-800">
-              <input type="checkbox" name="consent" checked={c.consent} onChange={(e) => setC((v) => ({ ...v, consent: e.target.checked }))} className="h-5 w-5 shrink-0 accent-[#0b3ae7]" />
+              <input type="checkbox" name="consent" checked={c.consent} onChange={(e) => setC((v) => ({ ...v, consent: e.target.checked }))} className="h-5 w-5 shrink-0 accent-[#057cf6]" />
               <span>Quiero recibir comunicaciones comerciales de dinkbit (opcional).</span>
             </label>
           </>
@@ -325,7 +326,7 @@ export function Cuestionario() {
       <div
         ref={tarjeta}
         id="cuestionario"
-        className="relative scroll-mt-3 rounded-3xl [color-scheme:light] bg-white p-5 text-slate-900 shadow-[0_24px_60px_-20px_rgba(3,12,60,0.8)] sm:p-6 lg:max-h-full lg:overflow-y-auto"
+        className="relative scroll-mt-3 rounded-3xl [--subida:#0f172a] [color-scheme:light] bg-white p-5 text-slate-900 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.8)] sm:p-6 lg:max-h-full lg:overflow-y-auto"
       >
         {listo ? (
           <div className="py-6">
@@ -345,7 +346,7 @@ export function Cuestionario() {
             <button
               type="button"
               onClick={() => setR((v) => (descarte === "mirando" ? { ...v, cuando: "" } : { ...v, coste: "" }))}
-              className="mt-5 min-h-[44px] text-base font-bold text-[#0b3ae7] underline underline-offset-4"
+              className="mt-5 min-h-[44px] text-base font-bold text-slate-900 underline decoration-[#057cf6] decoration-2 underline-offset-4"
             >
               Cambiar mi respuesta
             </button>
@@ -353,7 +354,7 @@ export function Cuestionario() {
         ) : (
           <form onSubmit={seguir} noValidate>
             <div className="flex min-h-6 items-center justify-between text-sm font-bold">
-              <span className="text-[#0b3ae7]">
+              <span className="text-slate-900">
                 Pregunta {indice + 1} de {pasos.length}
               </span>
               {indice > 0 && (
@@ -362,8 +363,8 @@ export function Cuestionario() {
                 </button>
               )}
             </div>
-            <div className="mb-4 mt-2 h-2 overflow-hidden rounded-full bg-[#dbe4ff]" aria-hidden>
-              <div className="h-full rounded-full bg-[#0b3ae7] transition-[width] duration-300" style={{ width: `${((indice + 1) / pasos.length) * 100}%` }} />
+            <div className="mb-4 mt-2 h-2 overflow-hidden rounded-full bg-[#cfe6ff]" aria-hidden>
+              <div className="h-full rounded-full bg-[#057cf6] transition-[width] duration-300" style={{ width: `${((indice + 1) / pasos.length) * 100}%` }} />
             </div>
 
             {tituloPaso(TITULOS[paso])}
@@ -383,7 +384,7 @@ export function Cuestionario() {
               </p>
             )}
             {!avanzaSola && (
-              <button type="submit" disabled={enviando} className="mt-4 w-full rounded-xl bg-[#0b3ae7] px-5 py-3.5 text-lg font-black text-white hover:bg-[#0930c4] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#0b3ae7]/40 disabled:opacity-70">
+              <button type="submit" disabled={enviando} className="mt-4 w-full rounded-xl bg-[#057cf6] px-5 py-3.5 text-xl font-black text-white hover:bg-[#0f172a] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#057cf6]/40 disabled:opacity-70">
                 {paso !== "contacto" ? "Siguiente" : enviando ? "Enviando…" : "Quiero mi propuesta gratis"}
               </button>
             )}
@@ -392,15 +393,15 @@ export function Cuestionario() {
       </div>
 
       {!aLaVista && !listo && !descarte && (
-        <div className="fixed inset-x-0 bottom-0 z-40 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-10px_rgba(3,12,60,0.7)] lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-10px_rgba(15,23,42,0.7)] lg:hidden">
           <button type="button" onClick={() => tarjeta.current?.scrollIntoView({ block: "start" })} className="flex w-full items-center justify-between gap-3 text-left">
             <span className="min-w-0">
-              <span className="block text-xs font-bold text-[#0b3ae7]">
+              <span className="block text-xs font-bold text-slate-700">
                 Pregunta {indice + 1} de {pasos.length}
               </span>
               <span className="block truncate text-base font-black text-slate-900">{TITULOS[paso]}</span>
             </span>
-            <span className="shrink-0 rounded-xl bg-[#0b3ae7] px-4 py-3 text-base font-black text-white">Responder</span>
+            <span className="shrink-0 rounded-xl bg-[#057cf6] px-4 py-3 text-xl font-black text-white">Responder</span>
           </button>
         </div>
       )}

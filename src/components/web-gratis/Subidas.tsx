@@ -100,7 +100,7 @@ export function SelectorArchivos({
       {!lleno && (
         <label
           htmlFor={id}
-          className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-[#0b3ae7]/50 bg-[#f4f7fc] px-4 py-3 text-base font-semibold text-[#0b3ae7] focus-within:ring-2 focus-within:ring-[#0b3ae7]/40"
+          className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-[color:var(--subida,#0b3ae780)] bg-[#f4f7fc] px-4 py-3 text-base font-semibold text-[color:var(--subida,#0b3ae7)] focus-within:ring-2 focus-within:ring-[color:var(--subida,#0b3ae766)]"
         >
           <span aria-hidden>＋</span> {propios.length ? "Añadir otra" : "Elegir archivo"}
           <input
