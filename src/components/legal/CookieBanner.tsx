@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   CONSENT_OPEN_EVENT,
@@ -9,10 +10,13 @@ import {
   readConsent,
   writeConsent,
 } from "@/lib/cookies-consent";
+import { WEB_GRATIS_PATH } from "@/lib/web-gratis-rutas";
 
 type View = "banner" | "settings" | "hidden";
 
 export function CookieBanner() {
+  // En la landing de campaña el aviso normal tapaba el cuestionario en el móvil.
+  const compacto = usePathname() === WEB_GRATIS_PATH;
   const [view, setView] = useState<View>("hidden");
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -52,6 +56,16 @@ export function CookieBanner() {
     setView("hidden");
   };
 
+  if (compacto && view === "banner") {
+    return (
+      <BannerCompacto
+        onAcceptAll={handleAcceptAll}
+        onRejectAll={handleRejectAll}
+        onConfigure={() => setView("settings")}
+      />
+    );
+  }
+
   return (
     <div
       role="dialog"
@@ -77,6 +91,48 @@ export function CookieBanner() {
             onSave={handleSavePrefs}
           />
         )}
+      </div>
+    </div>
+  );
+}
+
+/** El mismo aviso en menos alto. Aceptar y rechazar, iguales y al lado. */
+function BannerCompacto({
+  onAcceptAll,
+  onRejectAll,
+  onConfigure,
+}: {
+  onAcceptAll: () => void;
+  onRejectAll: () => void;
+  onConfigure: () => void;
+}) {
+  const boton =
+    "h-11 flex-1 whitespace-nowrap rounded-lg bg-white px-4 text-sm font-bold text-[#061c6f] hover:bg-[#dbe4ff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#8fabff]";
+  return (
+    <div
+      role="dialog"
+      aria-label="Aviso de cookies"
+      className="fixed inset-x-0 bottom-0 z-50 bg-[#061c6f] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-white"
+    >
+      <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
+        <p className="text-[13px] leading-snug sm:flex-1 sm:text-sm">
+          Usamos cookies propias y de terceros para analizar el uso de la web y medir la publicidad.{" "}
+          <Link href="/cookies" target="_blank" className="font-semibold underline underline-offset-2">
+            Más información
+          </Link>{" "}
+          ·{" "}
+          <button type="button" onClick={onConfigure} className="font-semibold underline underline-offset-2">
+            Configurar
+          </button>
+        </p>
+        <div className="flex gap-2">
+          <button type="button" onClick={onRejectAll} className={boton}>
+            Rechazar
+          </button>
+          <button type="button" onClick={onAcceptAll} className={boton}>
+            Aceptar
+          </button>
+        </div>
       </div>
     </div>
   );

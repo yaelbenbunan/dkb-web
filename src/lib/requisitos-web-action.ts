@@ -1,34 +1,24 @@
 "use server";
 
-import { headers } from "next/headers";
-import { borrarArchivos, firmarSubida, infoArchivo } from "@/lib/altas/db";
+import { firmarSubida } from "@/lib/altas/db";
 import { esEnvioDeBot, MENSAJE_BOT } from "@/lib/antispam";
 import {
-  CAMPOS_REQUISITOS,
   ERROR_CUPO_DIA,
   MAX_FIRMAS_POR_IP,
   cabeEnElDia,
   diaDeCarpeta,
-  extraConRequisitos,
-  tipoCasaConExtension,
-  MAX_BYTES_REQUISITO,
   ORIGEN_DETALLE_REQUISITOS,
   construirRutaRequisitos,
-  esCampoRequisito,
   esIdEnvio,
   leerRequisitos,
   notaRequisitos,
-  rutaEsDeRequisitos,
   validarArchivoRequisitos,
-  type ArchivoRequisito,
   type CampoRequisito,
-  type DatosRequisitos,
   type RequisitosWeb,
 } from "@/lib/requisitos-web";
 import { usoDiaRequisitos } from "@/lib/requisitos-web-db";
-import { extensionDe } from "@/lib/altas/archivos";
-import { buscarLeadWeb, crearLeadWeb, crearLeads, getMarcaPorSlug, mezclarExtraLead, registrarActividad, type Lead } from "@/lib/ventas/db";
-import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
+import { ipDe, leerArchivos, negocioCorto, unirAlLead, type Unido } from "@/lib/requisitos-web-servidor";
+import { registrarActividad } from "@/lib/ventas/db";
 import { crearLimitador } from "@/lib/ventas/formulario-web";
 import { enviarAvisoRequisitosWeb } from "@/lib/whatsapp/aviso-email";
 
@@ -51,18 +41,6 @@ const permitirEnvio = crearLimitador({ max: 5, ventanaMs: 10 * 60 * 1000 });
 
 const ERROR_RAFAGA = "Has hecho muchos envíos seguidos. Prueba en unos minutos o escríbenos por WhatsApp.";
 const ERROR_GUARDAR = "No hemos podido guardar tus datos. Vuelve a intentarlo o escríbenos por WhatsApp.";
-const ERROR_ARCHIVOS = "Uno de los archivos no es válido. Quítalo y vuelve a añadirlo.";
-
-async function ipDe(): Promise<string> {
-  const h = await headers();
-  return h.get("cf-connecting-ip")?.trim() || h.get("x-real-ip")?.trim() || (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocida";
-}
-
-/** El nombre original solo se enseña (ficha y descarga): sin control, recortado. */
-function nombreVisible(nombre: unknown): string {
-  const limpio = (typeof nombre === "string" ? nombre : "").replace(/[\u0000-\u001F\u007F]+/g, "").split(/[\\/]/).pop()?.trim() ?? "";
-  return limpio.slice(0, 200) || "archivo";
-}
 
 /**
  * Firma la subida directa de UN archivo al bucket privado, bajo
@@ -86,111 +64,6 @@ export async function pedirSubidaRequisitosAction(
   const ruta = construirRutaRequisitos(envioId, archivo.campo as CampoRequisito, archivo.nombre, crypto.randomUUID(), dia);
   const firmada = await firmarSubida(ruta);
   return firmada.ok ? { ok: true, ruta, url: firmada.url } : firmada;
-}
-
-type Leidos = { ok: true; archivos: ArchivoRequisito[] } | { ok: false; error: string };
-
-/** Los archivos que dice el navegador: rutas de ESTE envío, dentro del tope y subidos de verdad. */
-async function leerArchivos(envioId: string, crudo: unknown): Promise<Leidos> {
-  let lista: unknown;
-  try {
-    lista = JSON.parse(typeof crudo === "string" && crudo ? crudo : "[]");
-  } catch {
-    return { ok: false, error: ERROR_ARCHIVOS };
-  }
-  const max = Object.values(CAMPOS_REQUISITOS).reduce((n, c) => n + c.maxArchivos, 0);
-  if (!Array.isArray(lista) || lista.length > max) return { ok: false, error: ERROR_ARCHIVOS };
-
-  const vistas = new Set<string>();
-  const items: { campo: CampoRequisito; ruta: string; nombre: string }[] = [];
-  for (const item of lista as Record<string, unknown>[]) {
-    if (!item || typeof item !== "object" || !esCampoRequisito(item.campo) || !rutaEsDeRequisitos(item.ruta, envioId, item.campo)) {
-      return { ok: false, error: ERROR_ARCHIVOS };
-    }
-    const ruta = item.ruta as string;
-    if (vistas.has(ruta)) continue;
-    vistas.add(ruta);
-    items.push({ campo: item.campo, ruta, nombre: nombreVisible(item.nombre) });
-  }
-  for (const [campo, config] of Object.entries(CAMPOS_REQUISITOS)) {
-    if (items.filter((i) => i.campo === campo).length > config.maxArchivos) {
-      return { ok: false, error: `${config.etiqueta}: como mucho ${config.maxArchivos}.` };
-    }
-  }
-
-  const archivos: ArchivoRequisito[] = [];
-  for (const i of items) {
-    const info = await infoArchivo(i.ruta);
-    if (info.estado === "no_existe") return { ok: false, error: `«${i.nombre}» no se llegó a subir. Quítalo y vuelve a añadirlo.` };
-    if (info.estado === "error") return { ok: false, error: "No hemos podido comprobar los archivos, vuelve a intentarlo." };
-    if (info.tamano > MAX_BYTES_REQUISITO) {
-      await borrarArchivos([i.ruta]);
-      return { ok: false, error: `«${i.nombre}» pesa más de 20 MB.` };
-    }
-    // El tipo que guardó Storage, no el que dijo el navegador al pedir la firma.
-    if (!tipoCasaConExtension(extensionDe(i.ruta), info.tipo)) {
-      await borrarArchivos([i.ruta]);
-      return { ok: false, error: `«${i.nombre}» no es una imagen ni un PDF válidos. Quítalo y vuelve a añadirlo.` };
-    }
-    archivos.push({ ...i, tamano: info.tamano, tipo: info.tipo });
-  }
-  return { ok: true, archivos };
-}
-
-/** El negocio es obligatorio en ventas y corto: la primera línea del texto. */
-function negocioCorto(texto: string): string {
-  const linea = texto.split("\n")[0].trim();
-  return linea.length > 120 ? `${linea.slice(0, 117).trimEnd()}…` : linea;
-}
-
-type Unido = { ok: true; leadId: string; enExtra: boolean } | { ok: false };
-
-/**
- * Une el envío al lead de dinkbit con ese teléfono; si no hay, lo crea. Dos
- * vueltas: si otro envío con el mismo teléfono se adelanta (duplicado), se
- * vuelve a buscar y se une a ese.
- */
-async function unirAlLead(d: DatosRequisitos, requisitos: RequisitosWeb): Promise<Unido> {
-  const marca = await getMarcaPorSlug(MARCA_DINKBIT_SLUG);
-  if (!marca) {
-    console.error("[requisitos-web] no existe la marca dinkbit");
-    return { ok: false };
-  }
-  for (let intento = 0; intento < 2; intento++) {
-    const existente: Lead | null = await buscarLeadWeb(marca.id, { telefono: d.telefono });
-    if (existente) {
-      const r = await mezclarExtraLead(existente.id, (extra) => extraConRequisitos(extra, requisitos));
-      if (!r.ok && !("faltaColumna" in r)) return { ok: false };
-      return { ok: true, leadId: existente.id, enExtra: r.ok };
-    }
-    const creado = await crearLeadWeb(marca.id, {
-      negocio: negocioCorto(d.negocio),
-      telefono: d.telefono,
-      origen: "web",
-      origen_detalle: ORIGEN_DETALLE_REQUISITOS,
-      canal: "WhatsApp",
-      campana: "Tu web gratis",
-      extra: { requisitos_web: requisitos },
-    });
-    if (creado.ok) return { ok: true, leadId: creado.id, enExtra: true };
-    if (creado.error === "duplicado") continue;
-    if (!creado.faltaMigracion) return { ok: false };
-    // Sin la RPC nueva (ni la columna extra): la RPC de siempre y los datos a la nota.
-    const antiguo = await crearLeads({
-      marcaId: marca.id,
-      usuariaId: null,
-      origen: "web",
-      origenDetalle: ORIGEN_DETALLE_REQUISITOS,
-      leads: [{ negocio: negocioCorto(d.negocio), tipo_negocio: null, contacto: "", telefono: d.telefono, email: "", ciudad: "", cif: "", web: "", excluido: false }],
-    });
-    if (!antiguo.ok) return { ok: false };
-    break; // Se busca abajo: una sola vez, para no repetir el alta antigua.
-  }
-  const final = await buscarLeadWeb(marca.id, { telefono: d.telefono });
-  if (!final) return { ok: false };
-  const r = await mezclarExtraLead(final.id, (extra) => extraConRequisitos(extra, requisitos));
-  if (!r.ok && !("faltaColumna" in r)) return { ok: false };
-  return { ok: true, leadId: final.id, enExtra: r.ok };
 }
 
 /**
@@ -221,7 +94,17 @@ export async function enviarRequisitosAction(fd: FormData): Promise<ResultadoReq
 
   let unido: Unido;
   try {
-    unido = await unirAlLead(d, requisitos);
+    unido = await unirAlLead({
+      telefono: d.telefono,
+      requisitos,
+      alta: {
+        negocio: negocioCorto(d.negocio),
+        telefono: d.telefono,
+        origen_detalle: ORIGEN_DETALLE_REQUISITOS,
+        canal: "WhatsApp",
+        campana: "Tu web gratis",
+      },
+    });
   } catch (error) {
     console.error("[requisitos-web] fallo uniendo al lead", error);
     unido = { ok: false };

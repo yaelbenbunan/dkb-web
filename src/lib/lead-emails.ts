@@ -67,6 +67,28 @@ export function web299Autoresponder(input: { name?: string | null }): BrandedEma
   };
 }
 
+/**
+ * Landing «Hacemos tu web gratis» (/web-gratis). Repite qué es gratis y qué no:
+ * que quede por escrito evita malentendidos cuando llegue el presupuesto.
+ */
+export function webGratisAutoresponder(input: { name?: string | null }): BrandedEmailInput {
+  return {
+    subject: "Nos ponemos con tu propuesta",
+    eyebrow: "Tu web",
+    heading: "¡Recibido!",
+    name: input.name,
+    intro:
+      "ya tenemos tus respuestas. En **48-72 h laborables** te enseñamos la propuesta de tu página principal. Te escribimos por WhatsApp.",
+    preheader: "Te enseñamos tu propuesta en 48-72 h laborables.",
+    bulletsLabel: "Cómo funciona",
+    bullets: [
+      "La propuesta de diseño de tu página principal es gratis y sin compromiso.",
+      "Si te gusta, te pasamos un presupuesto para hacer la web completa. Ese trabajo tiene coste.",
+      "No empezamos nada más hasta que aceptes el presupuesto.",
+    ],
+  };
+}
+
 /** Formulario de la página de contacto. */
 export function contactAutoresponder(input: { name?: string | null }): BrandedEmailInput {
   return {

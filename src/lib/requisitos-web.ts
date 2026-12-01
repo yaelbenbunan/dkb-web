@@ -201,6 +201,8 @@ export interface RequisitosWeb {
   telefono: string;
   archivos: ArchivoRequisito[];
   enviado_en: string;
+  /** Las demás respuestas del cuestionario de /web-gratis, ya en texto. */
+  detalles?: { pregunta: string; respuesta: string }[];
 }
 
 /** Envíos anteriores que se guardan en `extra.requisitos_web_anteriores`. */
@@ -263,5 +265,19 @@ export function leerRequisitosGuardados(valor: unknown): RequisitosWeb | null {
         return [{ campo: x.campo, ruta: x.ruta, nombre: s(x.nombre) || "archivo", tamano: Number(x.tamano) || 0, tipo: s(x.tipo) }];
       })
     : [];
-  return { negocio: s(v.negocio), servicios: s(v.servicios), telefono: s(v.telefono), archivos, enviado_en: s(v.enviado_en) };
+  const detalles = Array.isArray(v.detalles)
+    ? v.detalles.flatMap((d) => {
+        if (!d || typeof d !== "object") return [];
+        const x = d as Record<string, unknown>;
+        return s(x.pregunta) && s(x.respuesta) ? [{ pregunta: s(x.pregunta), respuesta: s(x.respuesta) }] : [];
+      })
+    : [];
+  return {
+    negocio: s(v.negocio),
+    servicios: s(v.servicios),
+    telefono: s(v.telefono),
+    archivos,
+    enviado_en: s(v.enviado_en),
+    ...(detalles.length ? { detalles } : {}),
+  };
 }

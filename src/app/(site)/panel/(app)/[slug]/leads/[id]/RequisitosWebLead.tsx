@@ -5,7 +5,7 @@ import { formatoFechaHora } from "@/lib/ventas/metricas";
 import { tarjeta, titulo } from "../../../../_componentes/estilos";
 
 /**
- * Lo que el lead mandó desde /tu-web-gratis (extra.requisitos_web y, si lo
+ * Lo que el lead mandó desde /tu-web-gratis o /web-gratis (extra.requisitos_web y, si lo
  * envió más de una vez, extra.requisitos_web_anteriores), con enlaces firmados
  * a sus archivos del bucket privado (caducan en 1 h). Arriba el último envío;
  * debajo, plegados, los anteriores: el formulario se une por teléfono y no
@@ -57,6 +57,11 @@ function Envio({ envio: r, enlaces }: { envio: RequisitosWeb; enlaces: Map<strin
       <div>
         <strong>WhatsApp:</strong> {r.telefono || "—"}
       </div>
+      {(r.detalles ?? []).map((d, i) => (
+        <div key={i} style={{ overflowWrap: "anywhere" }}>
+          <strong>{d.pregunta}:</strong> <span style={{ whiteSpace: "pre-wrap" }}>{d.respuesta}</span>
+        </div>
+      ))}
       {(Object.keys(CAMPOS_REQUISITOS) as (keyof typeof CAMPOS_REQUISITOS)[]).map((campo) => {
         const propios = r.archivos.filter((a) => a.campo === campo);
         return (
