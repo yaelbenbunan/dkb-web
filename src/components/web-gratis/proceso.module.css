@@ -1,0 +1,572 @@
+/* El proceso de /web-gratis. Todo sale de --p (0 a 1), que escribe el scroll:
+   --junta: las ideas van hacia el plano · --traza: se dibuja el plano
+   --pinta: el láser lo convierte en web · --llega: móvil y aviso */
+
+.proceso {
+  container-type: inline-size;
+  height: 420svh;
+  margin-top: 3rem;
+}
+.escena {
+  --p: 0;
+  --junta: clamp(0, calc((var(--p) - 0.14) * 5), 1);
+  --traza: clamp(0, calc((var(--p) - 0.2) * 4.2), 1);
+  --pinta: clamp(0, calc((var(--p) - 0.46) * 3.6), 1);
+  --llega: clamp(0, calc((var(--p) - 0.76) * 6.5), 1);
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  height: 100svh;
+  overflow: clip;
+  /* Abajo, hueco para la barra fija del móvil. */
+  padding: 1rem 1rem 6rem;
+}
+.lista {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Titular que cambia con la etapa */
+/* Por encima del resplandor del taller, que si no apaga el texto. */
+.cabecera {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+}
+.titular {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.2em;
+  font-size: min(16.5cqw, 10.5svh);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 0.02em 0.2em rgba(2, 11, 31, 0.6);
+}
+.ranura {
+  display: grid;
+  overflow: clip;
+  overflow-clip-margin: 0.04em;
+}
+.ranura > span {
+  grid-area: 1 / 1;
+  transition:
+    transform 0.55s cubic-bezier(0.2, 0.9, 0.2, 1),
+    opacity 0.3s;
+}
+.ranura > [data-estado="antes"] {
+  transform: translateY(-105%);
+  opacity: 0;
+}
+.ranura > [data-estado="luego"] {
+  transform: translateY(105%);
+  opacity: 0;
+}
+.explica {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.2rem;
+  margin-top: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 1px 10px rgba(2, 11, 31, 0.8);
+}
+.explica b {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: #fff;
+  color: #0f172a;
+  font-size: 1.4rem;
+  font-weight: 900;
+  text-shadow: none;
+  box-shadow: 0 0 24px #057cf6;
+}
+.explica span {
+  animation: asomar 0.5s both;
+}
+@keyframes asomar {
+  from {
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+}
+
+/* El taller: navegador, móvil e ideas */
+.taller {
+  --ancho: min(86cqw, calc((100svh - 23rem) * 0.8));
+  position: relative;
+  width: var(--ancho);
+}
+.resplandor {
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(closest-side, rgba(5, 124, 246, 0.95), transparent);
+  opacity: calc(0.35 + var(--llega) * 0.65);
+  transform: scale(calc(0.8 + var(--llega) * 0.4));
+}
+.navegador {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #8cc4ff;
+  border-radius: 1rem;
+  background: #04183d;
+  box-shadow: 0 0 calc(24px + var(--llega) * 50px) rgba(5, 124, 246, 0.9);
+  opacity: calc(0.35 + var(--traza) * 0.65);
+  transform: scale(calc(0.9 + var(--traza) * 0.1));
+}
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid rgba(140, 196, 255, 0.4);
+  background: #0f172a;
+}
+.barra i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #8cc4ff;
+}
+.barra span {
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.7rem;
+  border-radius: 1rem;
+  background: #04183d;
+  color: #cfe6ff;
+  font-size: 0.8rem;
+}
+.pantalla {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 4 / 4.5;
+  overflow: hidden;
+}
+
+/* Sitios que comparten el plano y la web (móvil; más abajo, escritorio) */
+.logo,
+.menu,
+.foto,
+.grande,
+.texto,
+.boton,
+.t1,
+.t2,
+.t3 {
+  position: absolute;
+}
+.logo { top: 3%; left: 5%; width: 24%; height: 5%; }
+.menu { top: 3%; right: 5%; width: 50%; height: 5%; }
+.foto { top: 11%; left: 0; width: 100%; height: 37%; }
+.grande { top: 50%; left: 5%; width: 64%; height: 16%; }
+.texto { top: 67%; left: 5%; width: 62%; height: 5%; }
+.boton { top: 73.5%; left: 5%; width: 40%; height: 9%; }
+.t1,
+.t2,
+.t3 { top: 85.5%; width: 30%; height: 11.5%; }
+.t1 { left: 5%; }
+.t2 { left: 38%; }
+/* En el móvil ese hueco es del teléfono. (Con .pantalla para ganar a .tarjeta.) */
+.pantalla .t3 { display: none; }
+
+/* El plano de neón */
+.plano {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(140, 196, 255, 0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(140, 196, 255, 0.16) 1px, transparent 1px);
+  background-size: 5cqw 5cqw;
+}
+.trazo {
+  --k: clamp(0, calc(var(--traza) * 3.4 - var(--i) * 0.27), 1);
+  border: 2px solid #8cc4ff;
+  border-radius: 0.8cqw;
+  background: linear-gradient(to top right, transparent calc(50% - 1px), rgba(140, 196, 255, 0.45) 50%, transparent calc(50% + 1px)), rgba(5, 124, 246, 0.22);
+  box-shadow: 0 0 14px rgba(5, 124, 246, 0.95);
+  clip-path: inset(-20px calc((1 - var(--k)) * 100% - 20px * var(--k)) -20px -20px);
+  opacity: var(--k);
+}
+
+/* La web terminada */
+.web {
+  position: absolute;
+  inset: 0;
+  background: var(--papel);
+  color: var(--tinta);
+  clip-path: inset(0 calc((1 - var(--pinta)) * 100%) 0 0);
+  transition: background-color 0.4s;
+}
+.web .foto,
+.movilFoto {
+  overflow: hidden;
+}
+.imagen {
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.12);
+  transition:
+    opacity 0.45s,
+    transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.imagen[data-activa] {
+  opacity: 1;
+  transform: none;
+}
+.web .logo,
+.web .menu,
+.web .texto,
+.web .boton {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.web .logo {
+  font-family: var(--letra);
+  font-size: 4.6cqw;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.web .menu {
+  justify-content: flex-end;
+  gap: 3cqw;
+  font-size: 3.3cqw;
+  font-weight: 600;
+}
+.letrero {
+  font-family: var(--letra);
+  font-weight: var(--peso);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: var(--caja);
+  animation: asomar 0.5s both;
+}
+.web .grande {
+  display: flex;
+  align-items: center;
+  font-size: 7.4cqw;
+}
+.web .texto {
+  font-size: 3.5cqw;
+}
+.web .boton {
+  justify-content: center;
+  border-radius: 10cqw;
+  background: var(--acento);
+  color: var(--sobre);
+  font-size: 4cqw;
+  font-weight: 700;
+  box-shadow: 0 0 0 calc(var(--llega) * 1cqw) color-mix(in srgb, var(--acento) 35%, transparent);
+}
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1cqw;
+  padding: 0 2.2cqw;
+  border-radius: 1.6cqw;
+  background: color-mix(in srgb, var(--tinta) 10%, transparent);
+}
+.tarjeta b {
+  font-size: 3.4cqw;
+  line-height: 1.1;
+}
+.tarjeta i {
+  height: 0.7cqw;
+  border-radius: 1cqw;
+  background: currentColor;
+  opacity: 0.35;
+}
+.tarjeta i:last-child {
+  width: 60%;
+}
+
+/* El láser va justo en el borde de lo ya pintado */
+.laser {
+  position: absolute;
+  z-index: 2;
+  inset: 0 auto 0 calc(var(--pinta) * 100%);
+  width: 5px;
+  margin-left: -2.5px;
+  background: #fff;
+  box-shadow:
+    0 0 14px 4px #8cc4ff,
+    0 0 60px 22px #057cf6;
+  /* Solo se ve mientras pinta. */
+  opacity: clamp(0, min(calc(var(--pinta) * 25), calc((1 - var(--pinta)) * 25)), 1);
+}
+
+/* Ideas sueltas que acaban en el plano */
+.idea {
+  --x: 0cqw;
+  --y: 0cqw;
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  opacity: calc(1 - var(--junta) * var(--junta) * var(--junta));
+  transform: translate(-50%, -50%) translate(calc(var(--x) * (1 - var(--junta))), calc(var(--y) * (1 - var(--junta)))) scale(calc(1 - var(--junta) * 0.7));
+}
+.idea span {
+  display: block;
+  padding: 0.6rem 1rem;
+  border-radius: 2rem;
+  background: #fff;
+  color: #0f172a;
+  font-size: 1.1rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow:
+    0 0 10px #8cc4ff,
+    0 0 34px #057cf6;
+  animation: flotar 4s ease-in-out infinite alternate;
+}
+.idea[data-sitio="0"] { --x: -14cqw; --y: calc(var(--ancho) * -0.46); }
+.idea[data-sitio="1"] { --x: 18cqw; --y: calc(var(--ancho) * -0.23); }
+.idea[data-sitio="2"] { --x: -20cqw; --y: 0px; }
+.idea[data-sitio="3"] { --x: 16cqw; --y: calc(var(--ancho) * 0.23); }
+.idea[data-sitio="4"] { --x: -18cqw; --y: calc(var(--ancho) * 0.46); }
+.idea:nth-of-type(even) span {
+  animation-delay: -2s;
+  animation-duration: 5s;
+}
+@keyframes flotar {
+  from {
+    transform: translateY(-0.5rem);
+  }
+  to {
+    transform: translateY(0.5rem);
+  }
+}
+
+/* Final: el móvil y el aviso */
+.movil {
+  position: absolute;
+  z-index: 4;
+  right: -4%;
+  bottom: -4%;
+  width: 29%;
+  padding: 1.2%;
+  border: 2px solid #8cc4ff;
+  border-radius: 1.3rem;
+  background: #0f172a;
+  box-shadow: 0 0 40px rgba(2, 11, 31, 0.9), 0 0 30px #057cf6;
+  opacity: var(--llega);
+  transform: translateY(calc((1 - var(--llega)) * 60%));
+}
+.movilPantalla {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 9 / 17;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--papel);
+  color: var(--tinta);
+}
+.movilFoto {
+  position: absolute;
+  inset: 0 0 45%;
+}
+.movilPantalla > b,
+.movilPantalla > p,
+.movilPantalla > span {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+}
+.movilPantalla > b {
+  top: 58%;
+  font-size: 8cqw;
+}
+.movilPantalla > p {
+  top: 65%;
+  font-size: 13.5cqw;
+}
+.movilPantalla > span {
+  bottom: 4%;
+  padding: 4cqw 0;
+  border-radius: 20cqw;
+  background: var(--acento);
+  color: var(--sobre);
+  font-size: 9cqw;
+  font-weight: 700;
+  text-align: center;
+}
+.aviso {
+  position: absolute;
+  z-index: 5;
+  top: -0.7rem;
+  right: -0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.5rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: #0f172a;
+  font-size: 1.1rem;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 0 40px #057cf6;
+  opacity: var(--llega);
+  transform: scale(calc(0.5 + var(--llega) * 0.5));
+}
+.aviso span {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #057cf6;
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+/* Elegir negocio */
+.mandos {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.mandos button {
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 2px solid #8cc4ff;
+  border-radius: 2rem;
+  background: #04183d;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+.mandos button:hover {
+  box-shadow: 0 0 20px #057cf6;
+}
+.mandos button[aria-pressed="true"] {
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 0 26px #057cf6;
+}
+.mandos button:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 400px) {
+  .mandos button {
+    padding: 0 0.6rem;
+    font-size: 0.9rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .escena {
+    gap: 1.25rem;
+    padding: 1.25rem 1rem 1.25rem 2rem;
+  }
+  .titular {
+    font-size: min(10.2cqw, 15svh);
+  }
+  .explica {
+    font-size: 1.5rem;
+  }
+  .taller {
+    --ancho: min(88cqw, calc((100svh - 22.5rem) * 1.6));
+  }
+  .pantalla {
+    aspect-ratio: 16 / 9.4;
+  }
+  .logo { top: 4%; left: 4%; width: 16%; height: 6%; }
+  .menu { top: 4%; right: 54%; width: 24%; height: 6%; }
+  .foto { top: 0; left: 49%; width: 51%; height: 70%; }
+  .grande { top: 18%; left: 4%; width: 42%; height: 26%; }
+  .texto { top: 46%; left: 4%; width: 38%; height: 6%; }
+  .boton { top: 55%; left: 4%; width: 21%; height: 10%; }
+  .t1,
+  .t2,
+  .t3 { top: 75%; width: 24%; height: 19%; }
+  .t1 { left: 4%; }
+  .t2 { left: 30%; }
+  .pantalla .t3 { display: flex; left: 56%; }
+  .web .logo { font-size: 2.3cqw; }
+  .web .menu { gap: 1.6cqw; font-size: 1.35cqw; }
+  .web .grande { font-size: 5.6cqw; white-space: normal; }
+  .web .texto { font-size: 1.9cqw; }
+  .web .boton { font-size: 1.8cqw; }
+  .tarjeta { border-radius: 1cqw; }
+  .tarjeta b { font-size: 1.9cqw; }
+  .movil {
+    right: -3%;
+    bottom: -3%;
+    width: 19%;
+    padding: 0.7%;
+  }
+  .idea span {
+    padding: 0.8rem 1.4rem;
+    font-size: 1.5rem;
+  }
+  .idea[data-sitio="0"] { --x: -27cqw; --y: -15cqw; }
+  .idea[data-sitio="1"] { --x: 22cqw; --y: -11cqw; }
+  .idea[data-sitio="2"] { --x: -4cqw; --y: 0cqw; }
+  .idea[data-sitio="3"] { --x: -25cqw; --y: 13cqw; }
+  .idea[data-sitio="4"] { --x: 24cqw; --y: 11cqw; }
+  .aviso {
+    top: -1.2rem;
+    right: 4%;
+    font-size: 1.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proceso {
+    height: auto;
+  }
+  .escena {
+    --p: 1 !important;
+    position: static;
+    height: auto;
+    padding-block: 3rem;
+  }
+  .cabecera {
+    display: none;
+  }
+  .lista {
+    position: relative;
+    z-index: 1;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    padding-left: 1.5rem;
+    font-size: 1.5rem;
+    font-weight: 800;
+    list-style: decimal;
+  }
+  .idea span,
+  .letrero,
+  .explica span {
+    animation: none;
+  }
+  .imagen {
+    transition: none;
+  }
+}

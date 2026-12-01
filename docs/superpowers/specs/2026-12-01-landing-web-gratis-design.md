@@ -7,7 +7,14 @@ La campaña de iniciar conversaciones en España solo optimiza por clic y no tir
 - `/web-gratis`: titular gigante y cuestionario. En escritorio va fijo a la derecha; en móvil, bajo el titular, con una barra fija abajo que enseña la pregunta actual cuando el cuestionario no está en pantalla.
 - Preguntas: para qué → ¿tiene web? (sí: enlace y qué mejoraría; no: ¿redes actualizadas? sí: enlaces; no: qué hace, servicios, estilo, colores, logo y fotos) → qué tiene que conseguir → cuándo → coste → contacto.
 - Dos filtros, los de la secuencia de WhatsApp: «Solo estoy mirando» y no aceptar que terminar la web se paga. No crean lead **ni conversión**. El servidor los comprueba otra vez.
-- Condiciones en `/condiciones-web-gratis`; lo esencial se lee también bajo el titular y en la pregunta del coste.
+- Condiciones en `/condiciones-web-gratis`; lo esencial se lee también en la pregunta del coste (antes de pedir los datos), en las preguntas frecuentes y en la nota del final. Bajo el titular solo va «*Ver condiciones»: Yael no quiere explicarlo tan pronto, para abaratar el lead (2026-12-01).
+
+## Diseño (cambios de Yael, 2026-12-01)
+Azul del logo, `#057cf6`. Tiene que ser «nuestra carta de presentación»: tecnológica, con movimiento y sin fondos planos.
+- **Fondo:** shader WebGL2 propio, con un degradado CSS si no hay WebGL2. Nunca más claro que el azul del logo, para que se lea el blanco.
+- **Proceso:** escena fija que avanza con el scroll (ideas → plano → web terminada), con cuatro negocios de ejemplo y sin clientes ficticios.
+- **Dudas:** conversación con respuestas fijas sobre fondo claro. No envía nada.
+- **Menos movimiento:** animaciones quietas, la web ya terminada y los pasos en una lista.
 
 ## Enfoques
 - **A (elegido):** página nueva que reutiliza el guardado, las subidas y la ficha de `/tu-web-gratis`. Sin SQL.

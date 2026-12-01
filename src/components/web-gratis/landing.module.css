@@ -1,12 +1,54 @@
-/* Landing /web-gratis. El azul es el del logo, #057cf6. El blanco encima da
-   unos 4:1: vale para letra grande (desde 24px, o 18,7px en negrita) y no para
-   texto pequeño, que va sobre el oscuro de marca #0f172a o en oscuro sobre
-   blanco. Nada de amarillo ni naranja. */
+/* Landing /web-gratis. Noche azulada (#020b1f) con luz del azul del logo
+   (#057cf6) en movimiento. El fondo nunca es más claro que ese azul, donde el
+   blanco da unos 4:1: vale para letra grande (desde 24px, o 18,7px en negrita)
+   y no para texto pequeño, que va siempre en una tarjeta. Nada de amarillo ni
+   naranja. */
 
-/* El rebote del scroll enseña el fondo de la página: azul, no el negro del tema */
+/* El rebote del scroll enseña el fondo de la página: el de la landing, no el del tema */
 :global(html):has(.rejilla),
 :global(html):has(.rejilla) :global(body) {
-  background: #057cf6;
+  background: #020b1f;
+}
+
+/* Fondo vivo: degradado fijo, el shader encima y una trama de puntos */
+.fondo {
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 100lvh;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 60% at 85% 15%, #057cf6, transparent 70%),
+    radial-gradient(70% 60% at 10% 90%, #034fa8, transparent 70%),
+    #020b1f;
+}
+.fondo canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fondo::after {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  background-image: radial-gradient(rgba(140, 196, 255, 0.34) 1.1px, transparent 1.6px);
+  background-size: 20px 20px;
+  -webkit-mask-image: linear-gradient(115deg, transparent 20%, #000 45%, transparent 70%);
+  mask-image: linear-gradient(115deg, transparent 20%, #000 45%, transparent 70%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  animation: barrido 9s ease-in-out infinite alternate;
+}
+@keyframes barrido {
+  from {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  to {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
 }
 .rejilla {
   display: grid;
@@ -25,20 +67,170 @@
   line-height: 0.84;
   letter-spacing: -0.055em;
   text-transform: uppercase;
+  text-shadow: 0 0.02em 0.16em rgba(2, 11, 31, 0.55);
 }
 .titular > span {
   white-space: nowrap;
 }
+/* Por encima del brillo de «gratis», que si no los apaga. */
+.titular > span:not(.gratis),
+.condiciones {
+  position: relative;
+  z-index: 1;
+}
+
+/* «Tu web» y, en su hueco, una web que se monta sola */
+.linea {
+  display: flex;
+  align-items: center;
+  gap: 0.1em;
+}
+.mini {
+  position: relative;
+  flex: none;
+  width: 1em;
+  height: 0.64em;
+  border: 0.012em solid rgba(140, 196, 255, 0.9);
+  border-radius: 0.06em;
+  background: #04183d;
+  box-shadow:
+    0 0 0.14em rgba(5, 124, 246, 0.95),
+    0 0 0.4em rgba(5, 124, 246, 0.6);
+}
+.mini i,
+.miniCursor {
+  position: absolute;
+}
+.mini i {
+  border-radius: 0.02em;
+  transform-origin: left center;
+  animation: montar 7s cubic-bezier(0.2, 0.9, 0.3, 1) infinite both;
+}
+.mini .miniBarra {
+  inset: 0 0 auto;
+  height: 0.1em;
+  border-radius: 0.045em 0.045em 0 0;
+  background: radial-gradient(circle at 0.07em 50%, #8cc4ff 0.018em, transparent 0.021em), radial-gradient(circle at 0.13em 50%, #8cc4ff 0.018em, transparent 0.021em), #0f172a;
+  animation: none;
+}
+.mini .miniFoto {
+  top: 0.16em;
+  right: 0.06em;
+  width: 0.36em;
+  height: 0.41em;
+  background: linear-gradient(145deg, #fff, #057cf6 75%);
+  animation-delay: 0.9s;
+}
+.mini .miniTitulo {
+  top: 0.18em;
+  left: 0.06em;
+  width: 0.43em;
+  height: 0.09em;
+  background: #fff;
+  animation-delay: 0.3s;
+}
+.mini .miniTexto {
+  top: 0.315em;
+  left: 0.06em;
+  width: 0.34em;
+  height: 0.035em;
+  background: #8cc4ff;
+  box-shadow: 0 0.06em #8cc4ff;
+  animation-delay: 0.6s;
+}
+.mini .miniBoton {
+  top: 0.46em;
+  left: 0.06em;
+  width: 0.27em;
+  height: 0.11em;
+  border-radius: 0.06em;
+  background: #057cf6;
+  animation-delay: 1.2s;
+}
+@keyframes montar {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  9%,
+  88% {
+    transform: none;
+    opacity: 1;
+  }
+  96%,
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+.miniCursor {
+  top: 0.49em;
+  left: 0.24em;
+  width: 0.17em;
+  height: 0.17em;
+  animation: pulsar 7s ease-in-out infinite both;
+}
+@keyframes pulsar {
+  0%,
+  25% {
+    transform: translate(0.62em, 0.1em);
+  }
+  46% {
+    transform: none;
+  }
+  50% {
+    transform: scale(0.72);
+  }
+  54%,
+  84% {
+    transform: none;
+  }
+  100% {
+    transform: translate(0.62em, 0.1em);
+  }
+}
+
 .gratis {
   position: relative;
   margin-top: 0.08em;
   font-size: 1.28em;
   padding: 0.07em 0.12em 0.09em 0.07em;
+  overflow: hidden;
   background: #fff;
-  color: #057cf6;
   border-radius: 0.08em;
+  text-shadow: none;
   transform-origin: left center;
-  animation: sello 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation:
+    sello 0.7s cubic-bezier(0.2, 1.5, 0.4, 1) both,
+    latido 2.8s 0.7s ease-in-out infinite alternate;
+}
+/* Destello que cruza el bloque */
+.gratis::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 50%, transparent 65%);
+  transform: translateX(-110%);
+  animation: destello 4.5s 1s ease-in-out infinite;
+  pointer-events: none;
+}
+.letras {
+  display: block;
+  color: #057cf6;
+}
+@keyframes latido {
+  from {
+    box-shadow: 0 0 0.1em rgba(140, 196, 255, 0.7), 0 0 0.35em rgba(5, 124, 246, 0.75);
+  }
+  to {
+    box-shadow: 0 0 0.16em rgba(255, 255, 255, 0.95), 0 0 0.7em #057cf6;
+  }
+}
+@keyframes destello {
+  35%,
+  100% {
+    transform: translateX(110%);
+  }
 }
 .gratis sup {
   position: relative;
@@ -54,22 +246,52 @@
     opacity: 0;
   }
 }
-.bajada {
-  max-width: 40rem;
-  margin-top: 0.75rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: 0.9rem;
-  background: #0f172a;
-  font-size: 1rem;
-  line-height: 1.35;
-  text-wrap: balance;
-}
-.bajada strong {
-  font-weight: 800;
+.condiciones {
+  display: inline-block;
+  margin-top: 0.9rem;
+  padding: 0.1rem 0.7rem;
+  border-radius: 1rem;
+  background: #04183d;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .lateral {
   padding: 1rem 0.75rem 0;
+}
+/* Borde de luz que gira alrededor del cuestionario */
+.marco {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+  padding: 4px;
+  border-radius: 1.6rem;
+  background: #057cf6;
+  box-shadow:
+    0 0 24px rgba(140, 196, 255, 0.5),
+    0 0 80px rgba(5, 124, 246, 0.85);
+}
+.marco::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 200vmax;
+  height: 200vmax;
+  margin: -100vmax 0 0 -100vmax;
+  background: conic-gradient(#057cf6 0 35%, #fff 48%, #8cc4ff 52%, #057cf6 65% 100%);
+  animation: girar 5s linear infinite;
+}
+@keyframes girar {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .resto {
   min-width: 0;
@@ -78,8 +300,8 @@
 /* Webs en movimiento, de frente */
 .carril {
   overflow: hidden;
-  margin-top: 2.5rem;
-  padding: 0.5rem 0;
+  margin-top: 1rem;
+  padding: 2rem 0;
 }
 .cinta {
   display: flex;
@@ -102,9 +324,10 @@
 .navegador {
   width: min(78vw, 32rem);
   overflow: hidden;
+  border: 2px solid rgba(140, 196, 255, 0.75);
   border-radius: 0.9rem;
   background: #fff;
-  box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.75);
+  box-shadow: 0 0 26px rgba(5, 124, 246, 0.75);
 }
 .barra {
   display: flex;
@@ -123,93 +346,78 @@
   aspect-ratio: 16 / 8;
 }
 .pie {
-  padding: 0.5rem 1rem 0;
+  padding: 0 1rem;
   font-size: 1.25rem;
   font-weight: 700;
 }
 
-.seccion {
-  container-type: inline-size;
-  padding: 4rem 1rem 0;
+/* Dos cintas macizas en direcciones opuestas */
+.cintas {
+  overflow: hidden;
+  margin-top: 4rem;
+  box-shadow: 0 0 90px #057cf6;
 }
-.grande {
-  font-size: min(14cqw, 8rem);
-  font-weight: 900;
-  line-height: 0.88;
-  letter-spacing: -0.05em;
-  text-transform: uppercase;
-  text-wrap: balance;
+.banda {
+  overflow: hidden;
+  background: #fff;
+  color: #0f172a;
 }
-.pasos {
-  margin-top: 1.75rem;
-}
-.pasos li {
+.bandaTexto {
   display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 1rem 0;
-  border-top: 3px solid #fff;
-}
-.numero {
-  flex: none;
-  min-width: 0.62em;
-  font-size: min(26cqw, 9rem);
-  font-weight: 900;
-  line-height: 0.8;
-  letter-spacing: -0.06em;
-}
-.pasos h3,
-.claro h3 {
-  font-size: clamp(1.6rem, 5cqw, 2.6rem);
+  width: max-content;
+  padding: 0.16em 0;
+  font-size: clamp(4.2rem, 9.5vw, 9.5rem);
   font-weight: 900;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  animation: deslizar 45s linear infinite;
 }
-.pasos p,
-.claro p {
-  margin-top: 0.5rem;
-  font-size: 1.125rem;
-  line-height: 1.4;
-  text-wrap: pretty;
+.bandaTexto > span,
+.bandaTexto > span > span {
+  display: flex;
+  align-items: center;
 }
-.pasos p {
-  font-size: 1.25rem;
-  font-weight: 700;
+.bandaTexto > span > span {
+  gap: 0.16em;
+  padding-right: 0.3em;
 }
-.claro {
-  display: grid;
-  gap: 1rem;
-  margin-top: 1.75rem;
+.bandaTexto b {
+  padding: 0 0.16em 0.04em 0.12em;
+  border-radius: 0.16em;
+  background: #057cf6;
+  color: #fff;
+  font-weight: inherit;
 }
-.claro > div {
-  padding: 1.5rem;
-  border-radius: 1.25rem;
+.banda + .banda {
+  background: #057cf6;
+  color: #fff;
 }
-.blanco {
+.banda + .banda .bandaTexto {
+  animation-direction: reverse;
+}
+.banda + .banda b {
   background: #fff;
   color: #057cf6;
 }
-.blanco p {
-  color: #0f172a;
-}
-.marino {
-  background: #0f172a;
-  color: #fff;
-}
-@container (min-width: 36rem) {
-  .claro {
-    grid-template-columns: 1fr 1fr;
-  }
-}
+
 .legal {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
-  margin-top: 4rem;
   /* Abajo, hueco para la barra fija del móvil. */
   padding: 1.5rem 1rem 7rem;
-  background: #0f172a;
+  border-top: 2px solid rgba(140, 196, 255, 0.4);
+  background: #020b1f;
   font-size: 0.95rem;
+}
+.nota {
+  flex-basis: 100%;
+  max-width: 46rem;
+  font-size: 1rem;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 .legal nav {
   display: flex;
@@ -225,11 +433,6 @@
 @media (max-width: 1023px) and (max-height: 700px) {
   .titular {
     font-size: min(23cqw, 9.5svh);
-  }
-  .bajada {
-    margin-top: 0.6rem;
-    font-size: 0.9rem;
-    line-height: 1.3;
   }
   .lateral {
     padding-top: 0.6rem;
@@ -249,10 +452,7 @@
     padding: 4.5rem 1rem 0 2rem;
   }
   .titular {
-    font-size: min(23cqw, 22.5svh);
-  }
-  .bajada {
-    font-size: 1.3rem;
+    font-size: min(23cqw, 25svh);
   }
   .lateral {
     position: sticky;
@@ -264,7 +464,10 @@
     justify-content: center;
     align-self: start;
     height: 100svh;
-    padding: 1rem 1.5rem 1rem 1rem;
+    padding: 1.25rem 1.75rem 1.25rem 1rem;
+  }
+  .marco {
+    max-height: 100%;
   }
   /* El pie oscuro llega hasta el borde, por debajo del cuestionario */
   .legal {
@@ -275,24 +478,29 @@
     grid-area: 2 / 1;
   }
   /* Las webs pasan por detrás del cuestionario */
-  .carril {
-    margin-top: 1.75rem;
+  .carril,
+  .cintas {
     margin-right: calc(-1 * var(--lateral));
   }
   .pie,
-  .seccion,
   .legal {
     padding-left: 2rem;
-  }
-  .seccion {
-    padding-top: 6rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .fondo::after,
+  .mini i,
+  .miniCursor,
   .gratis,
+  .gratis::after,
+  .marco::before,
+  .bandaTexto,
   .cinta {
     animation: none;
+  }
+  .gratis {
+    box-shadow: 0 0 0.5em #057cf6;
   }
   .carril {
     overflow-x: auto;

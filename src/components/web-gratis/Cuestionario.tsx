@@ -19,6 +19,7 @@ import {
 import { WEB_GRATIS_CONDICIONES_PATH } from "@/lib/web-gratis-rutas";
 import { enviarWebGratisAction } from "@/lib/web-gratis-action";
 import { SelectorArchivos, useSubidas } from "./Subidas";
+import s from "./landing.module.css";
 
 /**
  * El cuestionario de /web-gratis: una pregunta por pantalla y la siguiente
@@ -271,14 +272,11 @@ export function Cuestionario() {
       case "coste":
         return (
           <>
-            <ul className="mt-4 space-y-2 text-lg leading-snug text-slate-900">
-              <li className="rounded-xl bg-[#e6f2ff] px-4 py-3">
-                <strong>Gratis:</strong> la propuesta de tu página principal. Te la enseñamos sin compromiso.
-              </li>
-              <li className="rounded-xl bg-[#0f172a] px-4 py-3 text-white">
-                <strong>Con coste:</strong> hacer la web completa. Te pasamos presupuesto y tú decides.
-              </li>
-            </ul>
+            <p className="mt-3 text-lg leading-snug text-slate-800 [text-wrap:pretty]">
+              Diseñamos gratis la propuesta de tu página principal y te la enseñamos, sin compromiso. Si te gusta y quieres la web
+              completa, <strong>ese trabajo sí tiene coste</strong>: te preparamos un presupuesto según lo que necesites y no
+              empezamos hasta que lo aceptes.
+            </p>
             {unaOpcion("coste")}
           </>
         );
@@ -323,10 +321,11 @@ export function Cuestionario() {
 
   return (
     <>
+      <div className={s.marco}>
       <div
         ref={tarjeta}
         id="cuestionario"
-        className="relative scroll-mt-3 rounded-3xl [--subida:#0f172a] [color-scheme:light] bg-white p-5 text-slate-900 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.8)] sm:p-6 lg:max-h-full lg:overflow-y-auto"
+        className="relative min-h-0 w-full scroll-mt-3 rounded-[1.35rem] [--subida:#0f172a] [color-scheme:light] bg-white p-5 text-slate-900 sm:p-6 lg:overflow-y-auto"
       >
         {listo ? (
           <div className="py-6">
@@ -384,12 +383,13 @@ export function Cuestionario() {
               </p>
             )}
             {!avanzaSola && (
-              <button type="submit" disabled={enviando} className="mt-4 w-full rounded-xl bg-[#057cf6] px-5 py-3.5 text-xl font-black text-white hover:bg-[#0f172a] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#057cf6]/40 disabled:opacity-70">
+              <button type="submit" disabled={enviando} className="mt-4 w-full rounded-xl bg-[#057cf6] px-5 py-3.5 text-xl lg:sticky lg:bottom-0 lg:z-10 lg:shadow-[0_0_0_10px_#fff] font-black text-white hover:bg-[#0f172a] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#057cf6]/40 disabled:opacity-70">
                 {paso !== "contacto" ? "Siguiente" : enviando ? "Enviando…" : "Quiero mi propuesta gratis"}
               </button>
             )}
           </form>
         )}
+      </div>
       </div>
 
       {!aLaVista && !listo && !descarte && (

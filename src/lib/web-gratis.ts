@@ -53,8 +53,8 @@ export const OPCIONES = {
     { valor: "mirando", etiqueta: "Solo estoy mirando" },
   ],
   coste: [
-    { valor: "si", etiqueta: "Sí, me encaja" },
-    { valor: "no", etiqueta: "No, solo quiero algo gratis" },
+    { valor: "si", etiqueta: "Entendido, seguimos adelante" },
+    { valor: "no", etiqueta: "Prefiero dejarlo aquí" },
   ],
 } as const;
 
@@ -83,7 +83,7 @@ export const TITULOS: Record<PasoId, string> = {
   imagen: "¿Cómo te la imaginas?",
   objetivos: "¿Qué tiene que conseguir tu web?",
   cuando: "¿Para cuándo la quieres?",
-  coste: "¿Te encaja así?",
+  coste: "Te explicamos cómo funciona",
   contacto: "¿A quién se la enseñamos?",
 };
 

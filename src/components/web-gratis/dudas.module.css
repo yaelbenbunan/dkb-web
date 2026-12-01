@@ -1,0 +1,202 @@
+/* Las dudas de /web-gratis: la única parte clara, para romper el ritmo. El
+   texto pequeño va en #0f172a; el azul del logo, solo en letra grande. */
+
+.dudas {
+  position: relative;
+  margin-top: 4rem;
+  background:
+    radial-gradient(40rem 26rem at 0% 0%, rgba(5, 124, 246, 0.3), transparent 70%),
+    radial-gradient(36rem 30rem at 70% 110%, rgba(140, 196, 255, 0.6), transparent 70%),
+    radial-gradient(rgba(5, 124, 246, 0.28) 1.2px, transparent 1.7px) 0 0 / 22px 22px,
+    #f5faff;
+  color: #0f172a;
+}
+.dentro {
+  container-type: inline-size;
+  padding: 4rem 1rem;
+}
+.titulo {
+  font-size: min(15cqw, 8.5rem);
+  font-weight: 900;
+  line-height: 0.88;
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+}
+.titulo span {
+  display: inline-block;
+  color: #057cf6;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  max-width: 54rem;
+  margin-top: 1.75rem;
+  overflow: hidden;
+  border: 3px solid #0f172a;
+  border-radius: 1.75rem;
+  background: #fff;
+  box-shadow: 0 28px 70px -20px rgba(5, 124, 246, 0.75);
+}
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.9rem 1.25rem;
+  background: #0f172a;
+  color: #fff;
+}
+.avatar {
+  overflow: hidden;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: #fff;
+}
+.cabecera p {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.cabecera b {
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+.cabecera p span {
+  color: #cfe6ff;
+  font-size: 1rem;
+}
+
+.mensajes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  height: min(19rem, 42svh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.25rem;
+}
+.mensajes:focus-visible {
+  outline: 4px solid #057cf6;
+  outline-offset: -4px;
+}
+.turno {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.nuestra,
+.tuya {
+  width: fit-content;
+  max-width: 85%;
+  padding: 0.8rem 1.1rem;
+  border-radius: 1.4rem;
+  font-size: 1.2rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+  animation: llegar 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.nuestra {
+  border-bottom-left-radius: 0.3rem;
+  background: #dcedff;
+  transform-origin: left bottom;
+}
+.tuya {
+  align-self: flex-end;
+  border-bottom-right-radius: 0.3rem;
+  background: #057cf6;
+  color: #fff;
+  font-weight: 800;
+  transform-origin: right bottom;
+}
+@keyframes llegar {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.8);
+  }
+}
+.puntos {
+  display: flex;
+  gap: 0.35rem;
+  padding-block: 1.1rem;
+}
+.puntos i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #057cf6;
+  animation: botar 0.9s ease-in-out infinite;
+}
+.puntos i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.puntos i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes botar {
+  50% {
+    transform: translateY(-0.4rem);
+  }
+}
+
+/* En el móvil, en una fila que se desliza: así se ven las respuestas a la vez. */
+.opciones {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 1rem;
+  border-top: 2px solid #dcedff;
+}
+.opciones button {
+  flex: none;
+  min-height: 44px;
+  padding: 0.4rem 1rem;
+  border: 2px solid #057cf6;
+  border-radius: 2rem;
+  background: #fff;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
+}
+.opciones button:hover {
+  background: #dcedff;
+  transform: translateY(-2px);
+}
+.opciones button:focus-visible {
+  outline: 4px solid #0f172a;
+  outline-offset: 2px;
+}
+.opciones button[data-hecha] {
+  border-color: #b6c2d4;
+  background: #f1f5f9;
+}
+
+@media (min-width: 1024px) {
+  /* El fondo claro llega hasta el borde, por debajo del cuestionario */
+  .dudas {
+    margin-right: calc(-1 * var(--lateral));
+    padding-right: var(--lateral);
+  }
+  .dentro {
+    padding: 6rem 1rem 6rem 2rem;
+  }
+  .mensajes {
+    height: min(22rem, 45svh);
+  }
+  .opciones {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nuestra,
+  .tuya,
+  .puntos i {
+    animation: none;
+  }
+}

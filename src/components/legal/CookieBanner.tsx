@@ -112,7 +112,7 @@ function BannerCompacto({
     <div
       role="dialog"
       aria-label="Aviso de cookies"
-      className="fixed inset-x-0 bottom-0 z-50 bg-[#0f172a] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-white"
+      className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-[#8cc4ff]/50 bg-[#0f172a] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-white"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
         <p className="text-[13px] leading-snug sm:flex-1 sm:text-sm">

@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { WEB_GRATIS_CONDICIONES_PATH } from "@/lib/web-gratis-rutas";
 import { Cuestionario } from "./Cuestionario";
+import { Dudas } from "./Dudas";
+import { Proceso } from "./Proceso";
 import s from "./landing.module.css";
 
 /** Portadas de webs nuestras, las mismas que se enseñan en Casos de éxito. */
@@ -12,26 +14,40 @@ const WEBS = [
   { nombre: "Phoenix Dental", src: "/img/casos/phoenix-dental/desarrollo-web/01-desktop.webp" },
 ] as const;
 
-const PASOS = [
-  { titulo: "Nos cuentas", texto: "Respondes al cuestionario." },
-  { titulo: "Te la enseñamos", texto: "Tu propuesta, en 48-72 h laborables." },
-  { titulo: "Tú decides", texto: "Si te gusta, te pasamos presupuesto." },
-] as const;
+/** Una web que se monta sola, de frente, en el hueco que deja «tu web». Decorativa. */
+function MiniWeb() {
+  return (
+    <span className={s.mini} aria-hidden>
+      <i className={s.miniBarra} />
+      <i className={s.miniFoto} />
+      <i className={s.miniTitulo} />
+      <i className={s.miniTexto} />
+      <i className={s.miniBoton} />
+      <svg className={s.miniCursor} viewBox="0 0 24 24">
+        <path d="M4 2l16 9-7 2-3 7z" fill="#fff" stroke="#0f172a" strokeWidth="1.5" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
 
 export function LandingWebGratis() {
   return (
     <div className={s.rejilla}>
       <section className={s.hero}>
         <h1 className={s.titular}>
-          <span>Hacemos</span> <span>tu web</span>{" "}
+          <span>Hacemos</span>{" "}
+          <span className={s.linea}>
+            tu web <MiniWeb />
+          </span>{" "}
           <span className={s.gratis}>
-            gratis<sup>*</sup>
+            <span className={s.letras}>
+              gratis<sup>*</sup>
+            </span>
           </span>
         </h1>
-        <p className={s.bajada}>
-          *Te diseñamos gratis la <strong>propuesta de tu página principal</strong> y te la enseñamos. Hacer la web completa{" "}
-          <strong>tiene coste</strong>: te pasamos presupuesto y tú decides.
-        </p>
+        <a href={WEB_GRATIS_CONDICIONES_PATH} target="_blank" rel="noopener" className={s.condiciones}>
+          *Ver condiciones
+        </a>
       </section>
 
       <aside className={s.lateral} aria-label="Cuestionario">
@@ -66,42 +82,34 @@ export function LandingWebGratis() {
           <p className={s.pie}>Webs reales que hemos hecho.</p>
         </section>
 
-        <section className={s.seccion} aria-labelledby="titulo-pasos">
-          <h2 id="titulo-pasos" className={s.grande}>
-            Así de fácil
-          </h2>
-          <ol className={s.pasos}>
-            {PASOS.map((p, i) => (
-              <li key={p.titulo}>
-                <span className={s.numero} aria-hidden>
-                  {i + 1}
-                </span>
-                <div>
-                  <h3>{p.titulo}</h3>
-                  <p>{p.texto}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+        {/* Dos cintas en direcciones opuestas. Solo decoran: repiten el titular. */}
+        <div className={s.cintas} aria-hidden>
+          {[0, 1].map((fila) => (
+            <div key={fila} className={s.banda}>
+              <div className={s.bandaTexto}>
+                {[0, 1].map((vuelta) => (
+                  <span key={vuelta}>
+                    {[0, 1, 2].map((n) => (
+                      <span key={n}>
+                        Tu web <b>gratis*</b>
+                      </span>
+                    ))}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
 
-        <section className={s.seccion} aria-labelledby="titulo-claro">
-          <h2 id="titulo-claro" className={s.grande}>
-            Las cosas claras
-          </h2>
-          <div className={s.claro}>
-            <div className={s.blanco}>
-              <h3>Gratis</h3>
-              <p>La propuesta de diseño de tu página principal. Te la enseñamos sin compromiso.</p>
-            </div>
-            <div className={s.marino}>
-              <h3>Con presupuesto</h3>
-              <p>Hacer y publicar la web completa. No empezamos hasta que aceptes el precio.</p>
-            </div>
-          </div>
-        </section>
+        <Proceso />
+
+        <Dudas />
 
         <footer className={s.legal}>
+          <p className={s.nota}>
+            *Te diseñamos gratis la propuesta de tu página principal y te la enseñamos. Hacer la web completa tiene coste: te pasamos
+            presupuesto y tú decides.
+          </p>
           <p>© {new Date().getFullYear()} Dinkbit Marketing S.L.</p>
           <nav aria-label="Información legal">
             {[

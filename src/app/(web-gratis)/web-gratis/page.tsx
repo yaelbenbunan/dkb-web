@@ -3,7 +3,7 @@ import { LandingWebGratis } from "@/components/web-gratis/LandingWebGratis";
 import { WEB_GRATIS_PATH } from "@/lib/web-gratis-rutas";
 
 const DESCRIPCION =
-  "Te diseñamos gratis la propuesta de tu página principal y te la enseñamos. Si te gusta, te pasamos presupuesto para hacer la web completa.";
+  "Te diseñamos gratis la propuesta de tu página principal y te la enseñamos.";
 
 /** Solo para la campaña: sin indexar y fuera del sitemap. Con analítica (mide conversiones). */
 export const metadata: Metadata = {
