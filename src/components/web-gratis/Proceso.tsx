@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { DISENOS, type IdDiseno } from "./Disenos";
 import { Idea, Maquina, GafasDeSol, Patas } from "./Personajes";
 import s from "./proceso.module.css";
 
@@ -26,57 +26,36 @@ const PASOS: readonly { fase: Fase; titulo: string; texto?: string }[] = [
 
 const MASTICANDO = ["Ñam, ñam…", "Quitando lo aburrido…", "Añadiendo chispa…"] as const;
 
-/** Son ejemplos: sin nombres de negocio, para no parecer clientes reales. */
-const NEGOCIOS = [
-  {
-    id: "restaurante",
-    nombre: "Restaurante",
-    emoji: "🍽️",
-    deseo: "¡Que reserven mesa online!",
-    foto: "/img/imagina/restauracion/platos/fusion/47.jpg",
-    titular: "Sabores que se recuerdan",
-    texto: "Cocina de temporada, hecha con calma.",
-    boton: "Reservar mesa",
-    menu: ["Carta", "Espacio", "Reservas"],
-    tema: { "--papel": "#10211c", "--tinta": "#f6f3ea", "--acento": "#d5e8d8", "--sobre": "#10211c", "--letra": "Georgia, serif", "--peso": 500, "--caja": "none" },
-  },
-  {
-    id: "moda",
-    nombre: "Moda",
-    emoji: "👗",
-    deseo: "¡Quiero vender mi ropa!",
-    foto: "/img/imagina/moda/valor-agregado/foto-2.png",
-    titular: "Viste a tu manera",
-    texto: "Prendas para todos los días.",
-    boton: "Ver colección",
-    menu: ["Novedades", "Tienda", "Nosotros"],
-    tema: { "--papel": "#f4f0eb", "--tinta": "#1c1917", "--acento": "#1c1917", "--sobre": "#ffffff", "--letra": "Didot, 'Bodoni MT', Georgia, serif", "--peso": 400, "--caja": "none" },
-  },
+/** `webs`: si hay más de una, se van alternando. */
+interface Negocio {
+  id: string;
+  nombre: string;
+  emoji: string;
+  deseo: string;
+  webs: readonly { diseno: IdDiseno; url: string; real?: true }[];
+}
+
+const NEGOCIOS: readonly Negocio[] = [
+  { id: "restaurante", nombre: "Restaurante", emoji: "🍽️", deseo: "¡Que reserven mesa online!", webs: [{ diseno: "restaurante", url: "tunegocio.es" }] },
+  { id: "moda", nombre: "Moda", emoji: "👗", deseo: "¡Quiero vender mi ropa!", webs: [{ diseno: "moda", url: "tunegocio.es" }] },
   {
     id: "deporte",
     nombre: "Deporte",
     emoji: "🎾",
-    deseo: "¡Que reserven pista!",
-    foto: "/img/deporte/pista-padel.webp",
-    titular: "Hoy juegas tú",
-    texto: "Elige pista y hora en un momento.",
-    boton: "Reservar pista",
-    menu: ["Pistas", "Clases", "Torneos"],
-    tema: { "--papel": "#05202f", "--tinta": "#ffffff", "--acento": "#5ee6d0", "--sobre": "#05202f", "--letra": "inherit", "--peso": 900, "--caja": "uppercase" },
+    deseo: "¡Que entrenen conmigo!",
+    webs: [
+      { diseno: "marina", url: "Marina Pádel", real: true },
+      { diseno: "castellano", url: "Castellano Trainer", real: true },
+    ],
   },
-  {
-    id: "clinica",
-    nombre: "Clínica",
-    emoji: "🩺",
-    deseo: "¡Citas sin llamadas!",
-    foto: "/img/imagina/salud/valor-agregado/foto-2.jpg",
-    titular: "Cuidarte es lo primero",
-    texto: "Un equipo cercano, a tu lado.",
-    boton: "Pedir cita",
-    menu: ["Servicios", "Equipo", "Contacto"],
-    tema: { "--papel": "#eef7f6", "--tinta": "#12363a", "--acento": "#0f6f6a", "--sobre": "#ffffff", "--letra": "inherit", "--peso": 700, "--caja": "none" },
-  },
-] as const;
+  { id: "clinica", nombre: "Clínica", emoji: "🩺", deseo: "¡Citas sin llamadas!", webs: [{ diseno: "clinica", url: "tunegocio.es" }] },
+];
+
+/** Qué web toca la próxima vez que se pase por ese negocio. */
+type Turnos = Readonly<Record<string, number>>;
+
+/** Todas las webs, montadas a la vez para que la siguiente ya esté cargada. */
+const TODAS = NEGOCIOS.flatMap((n) => n.webs);
 
 const CONFETI = Array.from({ length: 22 }, (_, i) => i);
 
@@ -85,12 +64,15 @@ const menosMovimiento = () => window.matchMedia("(prefers-reduced-motion: reduce
 export function Proceso() {
   const escena = useRef<HTMLDivElement>(null);
   const [indice, setIndice] = useState(0);
+  /** Cuántas veces ha salido ya cada negocio. */
+  const [turnos, setTurnos] = useState<Turnos>({});
   const [fase, setFase] = useState<Fase>("espera");
   /** Cambia en cada pasada: reinicia las animaciones de los personajes. */
   const [vuelta, setVuelta] = useState(0);
   const [aLaVista, setALaVista] = useState(false);
   const [pausado, setPausado] = useState(false);
   const negocio = NEGOCIOS[indice];
+  const web = negocio.webs[(turnos[negocio.id] ?? 0) % negocio.webs.length];
   const parado = pausado || !aLaVista;
 
   useEffect(() => {
@@ -112,12 +94,13 @@ export function Proceso() {
     const reloj = setTimeout(() => {
       if (fase === "entra") return setFase("mastica");
       if (fase === "mastica") return setFase("sale");
-      setIndice((i) => (i + 1) % NEGOCIOS.length);
+      setTurnos((t) => ({ ...t, [NEGOCIOS[indice].id]: (t[NEGOCIOS[indice].id] ?? 0) + 1 }));
+      setIndice((indice + 1) % NEGOCIOS.length);
       setVuelta((v) => v + 1);
       setFase("entra");
     }, DURACION[fase]);
     return () => clearTimeout(reloj);
-  }, [fase, vuelta, parado]);
+  }, [fase, vuelta, parado, indice]);
 
   // La máquina mira al ratón.
   useEffect(() => {
@@ -138,6 +121,8 @@ export function Proceso() {
   }, []);
 
   function echar(i: number) {
+    // El que estaba ya ha salido: si se repite, toca su otra web.
+    if (fase === "sale") setTurnos((t) => ({ ...t, [negocio.id]: (t[negocio.id] ?? 0) + 1 }));
     setIndice(i);
     setVuelta((v) => v + 1);
     setFase(menosMovimiento() ? "sale" : "entra");
@@ -161,7 +146,7 @@ export function Proceso() {
         </div>
       </div>
 
-      <div ref={escena} className={s.escena} data-fase={fase} data-parado={parado || undefined} style={negocio.tema as CSSProperties}>
+      <div ref={escena} className={s.escena} data-fase={fase} data-parado={parado || undefined}>
         <div className={s.tablero} aria-hidden>
           <div className={`${s.suelo} ${s.suelo1}`} />
           <div className={`${s.suelo} ${s.suelo2}`} />
@@ -202,29 +187,15 @@ export function Proceso() {
                 <i />
                 <i />
                 <i />
-                <span>tunegocio.es</span>
+                <span>{web.url}</span>
+                <b className={s.sello}>{web.real ? "Web real" : "Ejemplo"}</b>
               </div>
               <div className={s.pantalla}>
-                <div className={s.foto}>
-                  {NEGOCIOS.map((n) => (
-                    // Las cuatro ya cargadas: el cambio es al momento.
-                    <Image key={n.id} src={n.foto} alt="" fill sizes="(min-width: 1024px) 220px, 50vw" className={s.imagen} data-activa={n.id === negocio.id || undefined} />
-                  ))}
-                </div>
-                <b className={s.logo}>Tu marca</b>
-                <p className={s.menu}>
-                  {negocio.menu.map((m) => (
-                    <span key={m}>{m}</span>
-                  ))}
-                </p>
-                <p className={s.titular}>{negocio.titular}</p>
-                <p className={s.texto}>{negocio.texto}</p>
-                <span className={s.boton}>{negocio.boton}</span>
-                <div className={s.tarjetas}>
-                  {negocio.menu.map((m) => (
-                    <b key={m}>{m}</b>
-                  ))}
-                </div>
+                {TODAS.map(({ diseno }) => (
+                  <div key={diseno} className={s.diseno} data-activo={diseno === web.diseno || undefined}>
+                    {DISENOS[diseno]}
+                  </div>
+                ))}
               </div>
             </div>
             <GafasDeSol className={s.gafas} />

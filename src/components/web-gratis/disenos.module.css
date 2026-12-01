@@ -1,0 +1,267 @@
+/* Las webs que salen de la máquina. 1cqw = 1 % del ancho de la pantalla, que
+   mide 16 / 8.6 (53,75cqw de alto). */
+
+.restaurante,
+.moda,
+.clinica {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  white-space: nowrap;
+}
+.restaurante > *,
+.moda > *,
+.clinica > * {
+  position: absolute;
+}
+.restaurante img,
+.moda img,
+.clinica img,
+.captura {
+  object-fit: cover;
+}
+.captura {
+  object-position: top;
+}
+
+/* Restaurante: un plato gigante entre dos palabras enormes */
+.restaurante {
+  background: radial-gradient(circle at 50% 50%, #1f4a3d, #0b211b 70%);
+  color: #f6f3ea;
+  font-family: Georgia, serif;
+}
+.rMarca {
+  top: 3.5cqw;
+  left: 4cqw;
+  font-size: 3cqw;
+  font-style: italic;
+}
+.rMenu {
+  top: 3.8cqw;
+  right: 4cqw;
+  display: flex;
+  gap: 2.5cqw;
+  font-size: 2.2cqw;
+}
+.rGigante {
+  top: 14cqw;
+  right: 4cqw;
+  left: 4cqw;
+  display: flex;
+  justify-content: space-between;
+  font-size: 15cqw;
+  letter-spacing: -0.06em;
+}
+.rPlato {
+  top: 8.5cqw;
+  left: 50%;
+  width: 36cqw;
+  height: 36cqw;
+  margin-left: -18cqw;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 2cqw 5cqw rgba(0, 0, 0, 0.65);
+}
+.rTexto {
+  top: 35cqw;
+  left: 4cqw;
+  font-size: 3cqw;
+  font-style: italic;
+  line-height: 1.25;
+}
+.rReserva {
+  right: 4cqw;
+  bottom: 3cqw;
+  left: 4cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9cqw 0.9cqw 0.9cqw 3cqw;
+  border-radius: 5cqw;
+  background: #f6f3ea;
+  color: #0b211b;
+  font-size: 2.4cqw;
+}
+.rReserva b {
+  padding: 1.5cqw 3cqw;
+  border-radius: 5cqw;
+  background: #1f4a3d;
+  color: #fff;
+}
+
+/* Moda: una revista, con fotos desiguales y el titular encima */
+.moda {
+  background: #ebe4da;
+  color: #17130f;
+  font-family: Didot, "Bodoni MT", "Playfair Display", Georgia, serif;
+}
+.mFoto1,
+.mFoto2,
+.mFoto3 {
+  overflow: hidden;
+}
+.mFoto1 {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 42cqw;
+}
+.mFoto1 img {
+  object-position: 34% 0;
+}
+.mFoto2 {
+  top: 9cqw;
+  left: 46cqw;
+  width: 21cqw;
+  height: 28cqw;
+}
+/* Son dos fotos en una: se ve la de la izquierda. */
+.mFoto2 img {
+  object-position: 8% 0;
+}
+.mFoto3 {
+  right: 3cqw;
+  bottom: 4cqw;
+  width: 26cqw;
+  height: 22cqw;
+}
+.mFoto3 img {
+  object-position: 45% 60%;
+}
+.mCabecera {
+  top: 3cqw;
+  right: 3cqw;
+  left: 46cqw;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 2cqw;
+}
+.mCabecera b {
+  font-size: 2.6cqw;
+  letter-spacing: 0.18em;
+}
+.mTitular {
+  bottom: 4cqw;
+  left: 25cqw;
+  z-index: 1;
+  padding: 1.5cqw 2.5cqw 2cqw;
+  background: #ebe4da;
+  font-size: 7cqw;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+.mTitular i {
+  display: block;
+  margin-left: 3cqw;
+}
+.mNumero {
+  top: 10cqw;
+  right: 3cqw;
+  font-size: 8cqw;
+  letter-spacing: -0.04em;
+}
+.mBoton {
+  top: 21cqw;
+  right: 3cqw;
+  padding-bottom: 0.5cqw;
+  border-bottom: 2px solid;
+  font-size: 2.3cqw;
+}
+
+/* Clínica: redonda y cercana, con la cita como protagonista */
+.clinica {
+  background:
+    radial-gradient(circle at 92% 6%, #a5e6dd 0 17cqw, transparent 17.2cqw),
+    radial-gradient(circle at 4% 104%, #c9e8ff 0 16cqw, transparent 16.2cqw),
+    #f3fbfa;
+  color: #12363a;
+}
+.cMenu {
+  top: 3.5cqw;
+  left: 5cqw;
+  display: flex;
+  align-items: center;
+  gap: 2.6cqw;
+  font-size: 2.1cqw;
+  font-weight: 600;
+}
+.cMenu b {
+  color: #0f6f6a;
+  font-size: 3cqw;
+  font-weight: 900;
+}
+.cFoto {
+  top: 5cqw;
+  right: 17cqw;
+  width: 31cqw;
+  height: 42cqw;
+  overflow: hidden;
+  border: 1cqw solid #fff;
+  border-radius: 16cqw;
+}
+.cFoto img {
+  object-position: 50% 20%;
+}
+.cTitular {
+  top: 13cqw;
+  left: 5cqw;
+  width: 46cqw;
+  font-size: 6.3cqw;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  white-space: normal;
+}
+.cServicios {
+  top: 39cqw;
+  left: 5cqw;
+  display: flex;
+  gap: 1cqw;
+}
+.cServicios span {
+  padding: 1.5cqw 2cqw;
+  border-radius: 3cqw;
+  background: #cdeeea;
+  font-size: 2.2cqw;
+  font-weight: 800;
+}
+.cCita {
+  right: 3cqw;
+  bottom: 3.5cqw;
+  width: 30cqw;
+  padding: 2.4cqw;
+  border-radius: 3cqw;
+  background: #fff;
+  font-size: 2.3cqw;
+  box-shadow: 0 1.5cqw 4cqw rgba(18, 54, 58, 0.3);
+}
+.cCita b {
+  font-size: 2.7cqw;
+}
+.cCita p {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8cqw;
+  margin: 1.5cqw 0;
+  text-align: center;
+}
+.cCita p span {
+  padding: 1.1cqw 0;
+  border-radius: 1.5cqw;
+  background: #eef7f6;
+  font-weight: 700;
+}
+.cCita p span[data-elegida],
+.cCita strong {
+  background: #0f6f6a;
+  color: #fff;
+}
+.cCita strong {
+  display: block;
+  padding: 1.4cqw 0;
+  border-radius: 3cqw;
+  text-align: center;
+}

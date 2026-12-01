@@ -4,11 +4,12 @@ import { useEffect, useRef } from "react";
 import s from "./landing.module.css";
 
 /**
- * Fondo en movimiento de /web-gratis: luz azul que fluye, con curvas de neón,
- * en un shader WebGL2 propio (sin librerías ni vídeo). Debajo hay un degradado
+ * Fondo de /web-gratis: luz azul con unas pocas curvas de neón que se mueven
+ * muy despacio, para acompañar sin distraer del cuestionario (pedido por el
+ * equipo, 2026-12-01: antes cansaba). Es un shader WebGL2 propio (sin librerías ni vídeo). Debajo hay un degradado
  * fijo en CSS, que es lo que se ve sin WebGL2 o mientras carga.
  *
- * Para no gastar batería: como mucho 30 fotogramas por segundo y unos 450.000
+ * Para no gastar batería: como mucho 24 fotogramas por segundo y unos 450.000
  * píxeles, en pausa con la pestaña oculta y un solo fotograma si la persona
  * prefiere menos movimiento. El brillo está limitado para que el titular
  * blanco se lea siempre.
@@ -22,7 +23,6 @@ const FRAGMENTO = `#version 300 es
 precision highp float;
 uniform vec2 uTam;
 uniform float uT;
-uniform vec2 uRaton;
 out vec4 color;
 
 float azar(vec2 p) {
@@ -47,22 +47,21 @@ float capas(vec2 p) {
 
 void main() {
   vec2 uv = (gl_FragCoord.xy - 0.5 * uTam) / min(uTam.x, uTam.y);
-  float t = uT * 0.09;
+  float t = uT * 0.018;
   vec2 p = uv * 1.15;
-  float cerca = exp(-5.0 * dot(uv - uRaton, uv - uRaton));
   vec2 q = vec2(capas(p + t), capas(p + vec2(5.2, 1.3) - t));
-  float f = capas(p + 2.6 * q + vec2(-t, t * 0.6) + 0.25 * cerca);
+  float f = capas(p + 2.6 * q + vec2(-t, t * 0.6));
 
   vec3 noche = vec3(0.008, 0.035, 0.110);
   vec3 medio = vec3(0.012, 0.235, 0.560);
   vec3 azul = vec3(0.020, 0.486, 0.965);
   vec3 c = mix(noche, medio, smoothstep(0.28, 0.56, f));
-  c = mix(c, azul, smoothstep(0.48, 0.74, f + 0.10 * cerca));
+  c = mix(c, azul, smoothstep(0.48, 0.74, f));
 
   // Curvas de nivel finas, como un mapa de luz.
-  float n = f * 13.0;
+  float n = f * 7.0;
   float linea = 1.0 - smoothstep(0.0, 1.6, abs(fract(n - 0.5) - 0.5) / max(fwidth(n), 1e-4));
-  c += linea * vec3(0.05, 0.34, 0.62) * (0.45 + 0.8 * cerca) * smoothstep(0.75, 0.35, f);
+  c += linea * vec3(0.05, 0.34, 0.62) * 0.3 * smoothstep(0.75, 0.35, f);
 
   c += (azar(gl_FragCoord.xy) - 0.5) * 0.035;
   // Tope: nunca más claro que el azul del logo.
@@ -70,7 +69,7 @@ void main() {
 }`;
 
 const MAX_PIXELES = 450_000;
-const MS_POR_FOTOGRAMA = 1000 / 30;
+const MS_POR_FOTOGRAMA = 1000 / 24;
 
 function crearPrograma(gl: WebGL2RenderingContext): WebGLProgram | null {
   const programa = gl.createProgram();
@@ -111,19 +110,15 @@ export function FondoVivo() {
     gl.useProgram(programa);
     const uTam = gl.getUniformLocation(programa, "uTam");
     const uT = gl.getUniformLocation(programa, "uT");
-    const uRaton = gl.getUniformLocation(programa, "uRaton");
 
     const quieto = window.matchMedia("(prefers-reduced-motion: reduce)");
-    // Fuera de la pantalla hasta que se mueva el ratón.
-    const raton = { x: 3, y: 3, destinoX: 3, destinoY: 3 };
     let peticion = 0;
     let ultimo = 0;
-    let tiempo = 20;
+    let tiempo = 100;
 
     const pintar = () => {
       gl.uniform2f(uTam, canvas.width, canvas.height);
       gl.uniform1f(uT, tiempo);
-      gl.uniform2f(uRaton, raton.x, raton.y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     const bucle = (ahora: number) => {
@@ -132,8 +127,6 @@ export function FondoVivo() {
       if (pasado < MS_POR_FOTOGRAMA - 2) return;
       ultimo = ahora;
       tiempo += Math.min(pasado, 100) / 1000;
-      raton.x += (raton.destinoX - raton.x) * 0.12;
-      raton.y += (raton.destinoY - raton.y) * 0.12;
       pintar();
     };
     const arrancar = () => {
@@ -151,12 +144,6 @@ export function FondoVivo() {
       gl.viewport(0, 0, canvas.width, canvas.height);
       pintar();
     };
-    const mover = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      const menor = Math.min(window.innerWidth, window.innerHeight);
-      raton.destinoX = (e.clientX - window.innerWidth / 2) / menor;
-      raton.destinoY = (window.innerHeight / 2 - e.clientY) / menor;
-    };
     // Si el navegador suelta el WebGL, queda el degradado de debajo.
     const perdido = () => {
       cancelAnimationFrame(peticion);
@@ -165,7 +152,6 @@ export function FondoVivo() {
 
     const observador = new ResizeObserver(medir);
     observador.observe(canvas);
-    window.addEventListener("pointermove", mover, { passive: true });
     document.addEventListener("visibilitychange", arrancar);
     quieto.addEventListener("change", arrancar);
     canvas.addEventListener("webglcontextlost", perdido);
@@ -175,7 +161,6 @@ export function FondoVivo() {
     return () => {
       cancelAnimationFrame(peticion);
       observador.disconnect();
-      window.removeEventListener("pointermove", mover);
       document.removeEventListener("visibilitychange", arrancar);
       quieto.removeEventListener("change", arrancar);
       canvas.removeEventListener("webglcontextlost", perdido);

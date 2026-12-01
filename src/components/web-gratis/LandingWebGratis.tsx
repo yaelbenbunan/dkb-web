@@ -1,18 +1,9 @@
-import Image from "next/image";
 import { WEB_GRATIS_CONDICIONES_PATH } from "@/lib/web-gratis-rutas";
+import { Carrusel } from "./Carrusel";
 import { Cuestionario } from "./Cuestionario";
 import { Dudas } from "./Dudas";
 import { Proceso } from "./Proceso";
 import s from "./landing.module.css";
-
-/** Portadas de webs nuestras, las mismas que se enseñan en Casos de éxito. */
-const WEBS = [
-  { nombre: "Conpakser", src: "/img/casos/conpakser/desarrollo-web/01-desktop.webp" },
-  { nombre: "Suites Alicante Plaza", src: "/img/casos/suites-alicante-plaza/desarrollo-web/01-desktop.webp" },
-  { nombre: "Glantech", src: "/img/casos/glantech/desarrollo-web/01-desktop.webp" },
-  { nombre: "Tectónica Design", src: "/img/casos/tectonica-design/desarrollo-web/01-desktop.webp" },
-  { nombre: "Phoenix Dental", src: "/img/casos/phoenix-dental/desarrollo-web/01-desktop.webp" },
-] as const;
 
 /** Una web que se monta sola, de frente, en el hueco que deja «tu web». Decorativa. */
 function MiniWeb() {
@@ -59,26 +50,7 @@ export function LandingWebGratis() {
           <h2 id="titulo-webs" className="sr-only">
             Webs que hemos hecho
           </h2>
-          <div className={s.carril}>
-            <div className={s.cinta}>
-              {[0, 1].map((vuelta) => (
-                <ul key={vuelta} className={s.webs} aria-hidden={vuelta === 1 || undefined}>
-                  {WEBS.map((w, i) => (
-                    <li key={w.nombre} className={s.navegador}>
-                      <div className={s.barra} aria-hidden>
-                        <i />
-                        <i />
-                        <i />
-                      </div>
-                      <div className={s.pantalla}>
-                        <Image src={w.src} alt={vuelta === 0 ? `Web de ${w.nombre}` : ""} fill sizes="(min-width: 1024px) 520px, 80vw" className="object-cover object-top" priority={vuelta === 0 && i === 0} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-            </div>
-          </div>
+          <Carrusel />
           <p className={s.pie}>Webs reales que hemos hecho.</p>
         </section>
 

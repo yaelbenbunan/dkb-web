@@ -559,96 +559,41 @@
   margin-left: 0.4rem;
   color: #cfe6ff;
   font-size: 0.8rem;
+  white-space: nowrap;
+}
+.sello {
+  margin-left: auto;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 .pantalla {
   container-type: inline-size;
   position: relative;
   aspect-ratio: 16 / 8.6;
   overflow: hidden;
-  background: var(--papel);
-  color: var(--tinta);
+  background: #0f172a;
 }
-.pantalla > * {
+/* Todas montadas, una encima de otra: solo se ve la que toca. */
+.diseno {
   position: absolute;
-  white-space: nowrap;
+  inset: 0;
+  visibility: hidden;
 }
-.pantalla > .foto {
-  inset: 0 0 24% 50%;
-  overflow: hidden;
-}
-.imagen {
-  object-fit: cover;
-  opacity: 0;
-}
-.imagen[data-activa] {
-  opacity: 1;
-}
-.logo {
-  top: 5%;
-  left: 4%;
-  font-family: var(--letra);
-  font-size: 3.2cqw;
-  line-height: 1;
-}
-.menu {
-  top: 6%;
-  right: 53%;
-  display: flex;
-  gap: 1.4cqw;
-  font-size: 1.7cqw;
-  font-weight: 700;
-}
-.pantalla > .titular {
-  top: 21%;
-  left: 4%;
-  width: 44%;
-  font-family: var(--letra);
-  font-size: 6.2cqw;
-  font-weight: var(--peso);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  text-transform: var(--caja);
-  text-wrap: balance;
-  white-space: normal;
-}
-.texto {
-  top: 50%;
-  left: 4%;
-  font-size: 2.3cqw;
-}
-.boton {
-  top: 59%;
-  left: 4%;
-  padding: 1.3cqw 3cqw;
-  border-radius: 5cqw;
-  background: var(--acento);
-  color: var(--sobre);
-  font-size: 2.6cqw;
-  font-weight: 800;
-  line-height: 1.2;
-}
-.tarjetas {
-  right: 4%;
-  bottom: 5%;
-  left: 4%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2cqw;
-}
-.tarjetas b {
-  padding: 1.6cqw 2cqw;
-  border-radius: 1.2cqw;
-  background: color-mix(in srgb, var(--tinta) 13%, var(--papel));
-  font-size: 2.4cqw;
-  line-height: 1.2;
+.diseno[data-activo] {
+  visibility: inherit;
 }
 /* Las gafas caen con retraso y se quedan en la frente, sin tapar la web */
 .gafas {
   position: absolute;
   z-index: 1;
   top: -9%;
-  left: 37%;
-  width: 30%;
+  left: 48%;
+  width: 25%;
   overflow: visible;
 }
 [data-fase="sale"] .gafas {
@@ -662,9 +607,10 @@
 }
 .pulgar {
   position: absolute;
-  right: 0;
-  bottom: 16%;
-  font-size: 12cqw;
+  /* Debajo, junto a las patas: así no tapa la web. */
+  right: 7%;
+  bottom: -15%;
+  font-size: 9cqw;
   line-height: 1;
   transform-origin: 50% 100%;
 }
@@ -874,8 +820,7 @@
     left: 38%;
   }
   .pulgar {
-    right: -3%;
-    font-size: 6cqw;
+    font-size: 4.4cqw;
   }
   .confeti {
     top: 20cqw;
