@@ -8,9 +8,10 @@ import { webGratisAutoresponder } from "@/lib/lead-emails";
 import { sendMetaLead } from "@/lib/meta-capi";
 import { notaRequisitos, type RequisitosWeb } from "@/lib/requisitos-web";
 import { ipDe, leerArchivos, unirAlLead, type Unido } from "@/lib/requisitos-web-servidor";
-import { actualizarLeadWeb, registrarActividad, type CambiosLeadWeb, type Lead } from "@/lib/ventas/db";
+import { actualizarLeadWeb, registrarActividad, type Lead } from "@/lib/ventas/db";
+import { normalizarEmail } from "@/lib/ventas/dominio";
 import { crearLimitador } from "@/lib/ventas/formulario-web";
-import { WEB_GRATIS_CAMPANA, WEB_GRATIS_ORIGEN, leerSolicitud, type PasoId, type SolicitudWebGratis } from "@/lib/web-gratis";
+import { WEB_GRATIS_CAMPANA, WEB_GRATIS_ORIGEN, leerSolicitud, type PasoId } from "@/lib/web-gratis";
 import { attribution, utmFromFormData } from "@/lib/web-lead-origin";
 import { enviarAvisoRequisitosWeb } from "@/lib/whatsapp/aviso-email";
 
@@ -34,22 +35,17 @@ async function sinTumbar(que: string, tarea: () => Promise<unknown>): Promise<vo
   }
 }
 
-/** Rellena lo que le falte al lead que ya estaba, sin pisar nada, y lo saca del archivo. */
-async function completarExistente(lead: Lead, d: SolicitudWebGratis, consentimiento: boolean): Promise<void> {
-  const seguros: CambiosLeadWeb = {};
-  if (!lead.contacto) seguros.contacto = d.nombre;
-  if (!lead.web && d.web) seguros.web = d.web;
-  if (consentimiento && lead.consentimiento !== true) seguros.consentimiento = true;
-  if (lead.archivado) seguros.archivado = false;
-  const unicos: CambiosLeadWeb = {};
-  if (!lead.email) unicos.email = d.email;
-  if (!lead.telefono) unicos.telefono = d.telefono;
-  // Aparte: el email o el teléfono pueden ser ya de otro lead (índices únicos).
-  for (const cambios of [seguros, unicos]) {
-    if (Object.keys(cambios).length === 0) continue;
-    const r = await actualizarLeadWeb(lead.id, cambios);
-    if (!r.ok) console.error("[web-gratis] no se pudo completar el lead", lead.id, r.error);
-  }
+/**
+ * Nadie ha comprobado que quien envía sea el dueño del teléfono o del email.
+ * Por eso, en un lead que ya estaba, no se tocan sus datos de contacto, su web
+ * ni su consentimiento: lo enviado va a la nota y al historial de envíos, y lo
+ * pasa a la ficha una persona. Solo sale del archivo, para que el equipo lo vea
+ * (como con el resto de leads que vuelven).
+ */
+async function recuperarDelArchivo(lead: Lead): Promise<void> {
+  if (!lead.archivado) return;
+  const r = await actualizarLeadWeb(lead.id, { archivado: false });
+  if (!r.ok) console.error("[web-gratis] no se pudo recuperar el lead archivado", lead.id, r.error);
 }
 
 export async function enviarWebGratisAction(fd: FormData): Promise<ResultadoWebGratis> {
@@ -111,13 +107,15 @@ export async function enviarWebGratisAction(fd: FormData): Promise<ResultadoWebG
   if (!unido.ok) return { ok: false, error: "No hemos podido guardar tus datos. Vuelve a intentarlo en un momento." };
   const { leadId, existente } = unido;
 
-  if (existente) await sinTumbar("no se pudo completar el lead", () => completarExistente(existente, d, consentimiento));
+  if (existente) await sinTumbar("no se pudo recuperar el lead archivado", () => recuperarDelArchivo(existente));
 
   const nota = [
     `${existente ? "Ha vuelto a llegar" : "Ha llegado"} desde la landing /web-gratis (${[channel, campaign].filter(Boolean).join(" · ")}).`,
     ...(existente?.archivado ? ["Estaba archivado: se recupera."] : []),
+    ...(existente ? ["Datos sin verificar: compruébalos antes de pasarlos a la ficha. La ficha conserva los suyos."] : []),
     `Nombre: ${d.nombre}`,
     `Email: ${d.email}`,
+    `Acepta comunicaciones comerciales en ese email: ${consentimiento ? "sí" : "no"}`,
     ...d.detalles.map((x) => `${x.pregunta}: ${x.respuesta}`),
     notaRequisitos({ negocio: requisitos.negocio, servicios: d.servicios || "—", telefono: d.telefono }, archivos.archivos),
   ].join("\n");
@@ -126,8 +124,10 @@ export async function enviarWebGratisAction(fd: FormData): Promise<ResultadoWebG
     if (!r.ok) console.error("[web-gratis] no se pudo apuntar la nota", leadId, r.error);
   });
   await sinTumbar("aviso al equipo", () => enviarAvisoRequisitosWeb(leadId, nota));
+  // Sin leadId si el correo va a otro email: su rebote no puede marcar el de la ficha.
+  const esSuEmail = !existente || normalizarEmail(existente.email) === normalizarEmail(d.email);
   await sinTumbar("acuse de recibo", () =>
-    sendLeadAutoresponder({ leadId, to: d.email, telefono: d.telefono, mail: webGratisAutoresponder({ name: d.nombre }) }),
+    sendLeadAutoresponder({ leadId: esSuEmail ? leadId : null, to: d.email, telefono: d.telefono, mail: webGratisAutoresponder({ name: d.nombre }) }),
   );
 
   const eventId = texto("eventId");

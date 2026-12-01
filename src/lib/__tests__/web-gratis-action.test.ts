@@ -129,22 +129,43 @@ describe("enviarWebGratisAction", () => {
     for (const f of [m.meta, m.acuse, m.avisar]) expect(f).not.toHaveBeenCalled();
   });
 
-  test("lead archivado que vuelve: se completa y recupera, sin duplicarlo ni pisar sus datos", async () => {
-    m.buscarLeadWeb.mockResolvedValue(LEAD);
-    m.extra = { redes: "@la-de-antes" };
+  test("lead que ya estaba (mismo teléfono): solo sale del archivo; contacto, web, redes y consentimiento no se tocan", async () => {
+    m.buscarLeadWeb.mockResolvedValue({ ...LEAD, contacto: null });
     expect(await enviarWebGratisAction(fd(REDES, { consent: "on" }))).toEqual({ ok: true });
+    expect(await enviarWebGratisAction(fd(WEB, { consent: "on" }))).toEqual({ ok: true });
     expect(m.crearLeadWeb).not.toHaveBeenCalled();
-    expect(m.actualizarLeadWeb).toHaveBeenCalledWith("lead-1", { consentimiento: true, archivado: false });
-    expect(m.actualizarLeadWeb).toHaveBeenCalledWith("lead-1", { email: "lola@lola.es" });
-    expect(m.extra.redes).toBe("@la-de-antes");
+    for (const llamada of m.actualizarLeadWeb.mock.calls) expect(llamada).toEqual(["lead-1", { archivado: false }]);
+    expect(m.extra.redes).toBeUndefined();
     expect(m.extra.requisitos_web).toBeTruthy();
+    const nota = m.registrarActividad.mock.calls[0][0].nota as string;
+    expect(nota).toContain("Datos sin verificar");
+    expect(nota).toContain("lola@lola.es");
+    expect(nota).toContain("comerciales en ese email: sí");
   });
 
-  test("sin lead con ese teléfono lo busca por email", async () => {
-    m.buscarLeadWeb.mockImplementation(async (_id: string, c: { email?: string }) => (c.email ? { ...LEAD, telefono: null, email: "lola@lola.es" } : null));
+  test("encontrado por email: no se le pone el teléfono enviado, que queda en la nota", async () => {
+    m.buscarLeadWeb.mockImplementation(async (_id: string, c: { email?: string }) =>
+      c.email ? { ...LEAD, archivado: false, telefono: null, email: "lola@lola.es" } : null,
+    );
     expect(await enviarWebGratisAction(fd())).toEqual({ ok: true });
     expect(m.crearLeadWeb).not.toHaveBeenCalled();
-    expect(m.actualizarLeadWeb).toHaveBeenCalledWith("lead-1", { telefono: "612 398 457" });
+    expect(m.actualizarLeadWeb).not.toHaveBeenCalled();
+    expect(m.registrarActividad.mock.calls[0][0].nota).toContain("612 398 457");
+  });
+
+  test("el acuse a un email distinto no se apunta en la ficha que ya estaba", async () => {
+    m.buscarLeadWeb.mockResolvedValue({ ...LEAD, email: "la-de-verdad@lola.es" });
+    await enviarWebGratisAction(fd());
+    expect(m.acuse.mock.calls[0][0]).toMatchObject({ leadId: null, to: "lola@lola.es" });
+    m.buscarLeadWeb.mockResolvedValue({ ...LEAD, email: "Lola@lola.es" });
+    await enviarWebGratisAction(fd());
+    expect(m.acuse.mock.calls[1][0]).toMatchObject({ leadId: "lead-1" });
+  });
+
+  test("la respuesta es la misma exista o no el lead", async () => {
+    const nuevo = await enviarWebGratisAction(fd());
+    m.buscarLeadWeb.mockResolvedValue(LEAD);
+    expect(await enviarWebGratisAction(fd())).toEqual(nuevo);
   });
 
   test("los archivos solo cuentan en la rama que los pide, y las rutas ajenas se rechazan", async () => {

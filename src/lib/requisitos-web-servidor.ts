@@ -99,7 +99,7 @@ export interface EntradaUnir {
   requisitos: RequisitosWeb;
   /** Datos del lead si hay que crearlo. */
   alta: Omit<LeadWebNuevo, "origen" | "extra">;
-  /** Otras claves de `extra` (redes, anuncio…). En un lead que ya existe no pisan las suyas. */
+  /** Otras claves de `extra` (redes, anuncio…). Solo en leads nuevos: quien envía no está verificado. */
   extra?: Record<string, unknown>;
 }
 
@@ -117,10 +117,10 @@ export async function unirAlLead(e: EntradaUnir): Promise<Unido> {
   const buscar = async (): Promise<Lead | null> =>
     (await buscarLeadWeb(marca.id, { telefono: e.telefono })) ?? (e.email ? await buscarLeadWeb(marca.id, { email: e.email }) : null);
   const guardarEn = async (lead: Lead, existente: Lead | null): Promise<Unido> => {
-    const r = await mezclarExtraLead(lead.id, (extra) => {
-      const nuevas = Object.fromEntries(Object.entries(e.extra ?? {}).filter(([k]) => !extra[k]));
-      return { ...nuevas, ...extraConRequisitos(extra, e.requisitos) };
-    });
+    const r = await mezclarExtraLead(lead.id, (extra) => ({
+      ...(existente ? {} : e.extra),
+      ...extraConRequisitos(extra, e.requisitos),
+    }));
     if (!r.ok && !("faltaColumna" in r)) return { ok: false };
     return { ok: true, leadId: lead.id, existente };
   };
