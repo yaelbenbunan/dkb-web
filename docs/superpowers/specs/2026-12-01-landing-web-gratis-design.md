@@ -12,9 +12,9 @@ La campaña de iniciar conversaciones en España solo optimiza por clic y no tir
 ## Diseño (cambios de Yael, 2026-12-01)
 Azul del logo, `#057cf6`. Tiene que ser «nuestra carta de presentación»: tecnológica, con movimiento y sin fondos planos.
 - **Fondo:** shader WebGL2 propio, con un degradado CSS si no hay WebGL2. Nunca más claro que el azul del logo, para que se lea el blanco.
-- **Proceso:** escena fija que avanza con el scroll (ideas → plano → web terminada), con cuatro negocios de ejemplo y sin clientes ficticios.
+- **Proceso:** «la máquina de webs», una animación que va sola y cabe más o menos en una pantalla (idea con patas → máquina que la mastica → web con gafas de sol). Cuatro negocios de ejemplo, sin clientes ficticios, y botón de pausa. Sustituye a la escena que avanzaba con el scroll: era demasiado larga y se perdía gente (Yael, 2026-12-01).
 - **Dudas:** conversación con respuestas fijas sobre fondo claro. No envía nada.
-- **Menos movimiento:** animaciones quietas, la web ya terminada y los pasos en una lista.
+- **Menos movimiento:** animaciones quietas, con la idea, la máquina y la web terminada a la vista.
 
 ## Enfoques
 - **A (elegido):** página nueva que reutiliza el guardado, las subidas y la ficha de `/tu-web-gratis`. Sin SQL.

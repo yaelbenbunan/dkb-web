@@ -82,23 +82,19 @@ export function LandingWebGratis() {
           <p className={s.pie}>Webs reales que hemos hecho.</p>
         </section>
 
-        {/* Dos cintas en direcciones opuestas. Solo decoran: repiten el titular. */}
-        <div className={s.cintas} aria-hidden>
-          {[0, 1].map((fila) => (
-            <div key={fila} className={s.banda}>
-              <div className={s.bandaTexto}>
-                {[0, 1].map((vuelta) => (
-                  <span key={vuelta}>
-                    {[0, 1, 2].map((n) => (
-                      <span key={n}>
-                        Tu web <b>gratis*</b>
-                      </span>
-                    ))}
+        {/* Solo decora: repite el titular. */}
+        <div className={s.banda} aria-hidden>
+          <div className={s.bandaTexto}>
+            {[0, 1].map((vuelta) => (
+              <span key={vuelta}>
+                {[0, 1, 2].map((n) => (
+                  <span key={n}>
+                    Tu web <b>gratis*</b>
                   </span>
                 ))}
-              </div>
-            </div>
-          ))}
+              </span>
+            ))}
+          </div>
         </div>
 
         <Proceso />

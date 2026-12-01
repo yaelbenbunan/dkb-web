@@ -351,16 +351,13 @@
   font-weight: 700;
 }
 
-/* Dos cintas macizas en direcciones opuestas */
-.cintas {
-  overflow: hidden;
-  margin-top: 4rem;
-  box-shadow: 0 0 90px #057cf6;
-}
+/* Banda maciza en movimiento, en una sola línea */
 .banda {
   overflow: hidden;
+  margin-top: 4rem;
   background: #fff;
   color: #0f172a;
+  box-shadow: 0 0 90px #057cf6;
 }
 .bandaTexto {
   display: flex;
@@ -390,18 +387,6 @@
   color: #fff;
   font-weight: inherit;
 }
-.banda + .banda {
-  background: #057cf6;
-  color: #fff;
-}
-.banda + .banda .bandaTexto {
-  animation-direction: reverse;
-}
-.banda + .banda b {
-  background: #fff;
-  color: #057cf6;
-}
-
 .legal {
   display: flex;
   flex-wrap: wrap;
@@ -479,7 +464,7 @@
   }
   /* Las webs pasan por detrás del cuestionario */
   .carril,
-  .cintas {
+  .banda {
     margin-right: calc(-1 * var(--lateral));
   }
   .pie,
