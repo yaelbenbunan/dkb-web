@@ -1,0 +1,125 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { crearTarea, mezclarExtraLead } from "@/lib/ventas/db";
+import { esFaseDescarte } from "@/lib/ventas/dominio";
+import { avisoLandingLista } from "@/lib/ventas/whatsapp-manual";
+import { FASES_TRABAJABLES, clasificar, sumarDiasLaborables } from "@/lib/web-gratis-agente";
+import { autorizarAgente, desdeActivacion, pruebaPermitida } from "@/lib/web-gratis-agente-auth";
+import { guardarPropuesta, idRevisora, moverALandingLista, tareaExiste } from "@/lib/web-gratis-agente-db";
+import { correoPropuestaLista } from "@/lib/web-gratis-agente-emails";
+import { FICHA_BASE, enviarInterno, leerLeadAgente, slugArchivo } from "@/lib/web-gratis-agente-servidor";
+
+// La tarea programada entrega aquí la propuesta de un lead. El servidor decide
+// destinatarias, fase, tarea y textos; la petición solo aporta la landing.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export const TITULO_TAREA = "Revisar landing y pedir cita por WhatsApp";
+const MAX_HTML = 3_000_000;
+const MAX_CAPTURA = 600_000;
+/**
+ * Política que se inserta al principio del <head>: la propuesta no puede
+ * conectarse a nada ni enviar formularios, aunque alguien colara instrucciones
+ * en el cuestionario para que la página lo hiciera. Las políticas se suman: otra
+ * meta en el documento no puede relajarla.
+ */
+export const POLITICA_SEGURA =
+  "default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
+
+export function conPoliticaSegura(html: string): string {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${POLITICA_SEGURA}">`;
+  const head = /<head(\s[^>]*)?>/i.exec(html);
+  if (head) return html.slice(0, head.index + head[0].length) + meta + html.slice(head.index + head[0].length);
+  const doctype = /^\s*<!doctype html[^>]*>/i.exec(html) as RegExpExecArray;
+  return `${doctype[0]}<head>${meta}</head>${html.slice(doctype[0].length)}`;
+}
+
+const b64 = z.string().max(MAX_CAPTURA).regex(/^[A-Za-z0-9+/=\s]+$/);
+const esquema = z.object({
+  leadId: z.uuid(),
+  envio: z.string().min(1).max(40),
+  html: z.string().max(MAX_HTML).refine((h) => /^\s*<!doctype html/i.test(h), "no es html"),
+  capturas: z.object({ escritorio: b64, movil: b64 }),
+  resumen: z.string().trim().min(1).max(1500),
+  porConfirmar: z.array(z.string().trim().min(1).max(300)).max(12),
+  fotos: z.array(z.string().trim().min(1).max(300)).max(30),
+  prueba: z.boolean().optional(),
+});
+
+export async function POST(req: NextRequest) {
+  const denegado = autorizarAgente(req);
+  if (denegado) return denegado;
+  const crudo = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const caps = (crudo?.capturas ?? {}) as Record<string, unknown>;
+  if (typeof crudo?.html === "string" && crudo.html.length > MAX_HTML) return NextResponse.json({ ok: false, error: "demasiado_grande" }, { status: 413 });
+  if ([caps.escritorio, caps.movil].some((c) => typeof c === "string" && c.length > MAX_CAPTURA)) return NextResponse.json({ ok: false, error: "demasiado_grande" }, { status: 413 });
+  const p = esquema.safeParse(crudo);
+  if (!p.success) return NextResponse.json({ ok: false, error: "cuerpo_no_valido" }, { status: 400 });
+  const d = p.data;
+  const prueba = d.prueba === true;
+  if (prueba && !pruebaPermitida(d.leadId)) return NextResponse.json({ ok: false, error: "prueba_no_permitida" }, { status: 403 });
+
+  const leido = await leerLeadAgente(d.leadId);
+  if (!leido || !leido.req || leido.req.enviado_en !== d.envio) return NextResponse.json({ ok: false, error: "envio_distinto" }, { status: 409 });
+  const { lead, notas, estado } = leido;
+  if (!prueba && estado?.estado === "entregada" && estado.envio === d.envio) return NextResponse.json({ ok: true, yaEntregada: true });
+  // Si alguien ya ha avanzado el lead a mano, la propuesta se entrega igual (sin tocar su fase).
+  // Descartado o ya cliente, no.
+  const fuera = esFaseDescarte(lead.fase) || lead.fase === "cliente";
+  const comoInicial = { ...lead, fase: FASES_TRABAJABLES.includes(lead.fase) ? lead.fase : ("nuevo" as const) };
+  if (!prueba && (fuera || clasificar(comoInicial, notas, new Date(), desdeActivacion()) !== "trabajar")) {
+    return NextResponse.json({ ok: false, error: "no_pendiente" }, { status: 409 });
+  }
+  const html = conPoliticaSegura(d.html);
+
+  const aviso = avisoLandingLista("dinkbit", { ...lead, fase: "landing_lista" }, { nombre: "Paula Garcia", rol: "comercial" });
+  const mensaje = aviso ? (new URL(aviso.web).searchParams.get("text") ?? "") : "";
+  const ultimaNota = estado?.estado === "falta_info" ? notas.filter((n) => Date.parse(n.created_at) > Date.parse(estado.pedido_at)).at(-1)?.created_at : undefined;
+  const vence = sumarDiasLaborables(new Date(ultimaNota ?? d.envio), 2);
+  const archivo = `${slugArchivo(lead.negocio)}.html`;
+
+  if (!prueba) {
+    const g = await guardarPropuesta(lead.id, d.envio, html);
+    if (!g.ok) return NextResponse.json({ ok: false, error: "no_guardada" }, { status: 500 });
+  }
+  const correo = correoPropuestaLista({
+    negocio: lead.negocio, contacto: (lead.contacto ?? "").trim().split(/\s+/)[0] ?? "", resumen: d.resumen, porConfirmar: d.porConfirmar, fotos: d.fotos,
+    mensaje, aviso, fichaUrl: FICHA_BASE + lead.id, vence, archivo,
+  });
+  const envio = await enviarInterno(correo, {
+    prueba,
+    clave: `propuesta-${lead.id}-${d.envio}`,
+    adjuntos: [
+      { filename: archivo, content: Buffer.from(html).toString("base64"), content_type: "text/html" },
+      { filename: "captura-escritorio.jpg", content: d.capturas.escritorio.replace(/\s/g, ""), content_type: "image/jpeg" },
+      { filename: "captura-movil.jpg", content: d.capturas.movil.replace(/\s/g, ""), content_type: "image/jpeg" },
+    ],
+  });
+  if (!envio.ok) return NextResponse.json({ ok: false, error: envio.error }, { status: 502 });
+  if (prueba) return NextResponse.json({ ok: true, prueba: true });
+
+  // El email ya ha salido: lo demás no lo deshace. Lo que falle se avisa y queda en el log.
+  const avisos: string[] = [];
+  if (FASES_TRABAJABLES.includes(lead.fase)) {
+    try {
+      await moverALandingLista(lead.id, "Propuesta de landing preparada de forma automática y enviada a Paula y Yael. Aún no se ha avisado al cliente.");
+    } catch (e) {
+      console.error("[web-gratis/agente/entregar] fase", e);
+      avisos.push("fase");
+    }
+  }
+  try {
+    if (!(await tareaExiste(lead.id, TITULO_TAREA))) {
+      const t = await crearTarea({ marcaId: lead.marca_id, leadId: lead.id, titulo: TITULO_TAREA, vence, venceHora: null, asignadaA: await idRevisora(), creadaPor: null, notas: `La landing va adjunta en el email «${correo.subject}». Si está bien, pide cita desde el WhatsApp de Dinkbit (657) con el botón de la ficha.` });
+      if (!t.ok) avisos.push("tarea");
+    }
+  } catch (e) {
+    console.error("[web-gratis/agente/entregar] tarea", e);
+    avisos.push("tarea");
+  }
+  const s = await mezclarExtraLead(lead.id, { propuesta_web: { estado: "entregada", envio: d.envio, entregada_at: new Date().toISOString() } });
+  if (!s.ok) avisos.push("estado");
+  if (avisos.length) console.error("[web-gratis/agente/entregar] entregada con avisos", lead.id, avisos);
+  return NextResponse.json({ ok: true, ...(avisos.length ? { avisos } : {}) });
+}

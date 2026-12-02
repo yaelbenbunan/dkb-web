@@ -194,6 +194,9 @@ export function leerRequisitos(entrada: Record<string, unknown>, ahora: number =
   return { ok: true, datos };
 }
 
+export const ORIGENES_REQUISITOS = ["web-gratis", "tu-web-gratis"] as const;
+export type OrigenRequisitos = (typeof ORIGENES_REQUISITOS)[number];
+
 /** Lo que se guarda en `extra.requisitos_web` y se enseña en la ficha. */
 export interface RequisitosWeb {
   negocio: string;
@@ -201,6 +204,8 @@ export interface RequisitosWeb {
   telefono: string;
   archivos: ArchivoRequisito[];
   enviado_en: string;
+  /** Formulario del que viene el envío. Los anteriores al 2026-12-02 no lo llevan. */
+  origen?: OrigenRequisitos;
   /** Las demás respuestas del cuestionario de /web-gratis, ya en texto. */
   detalles?: { pregunta: string; respuesta: string }[];
 }
@@ -278,6 +283,7 @@ export function leerRequisitosGuardados(valor: unknown): RequisitosWeb | null {
     telefono: s(v.telefono),
     archivos,
     enviado_en: s(v.enviado_en),
+    ...((ORIGENES_REQUISITOS as readonly unknown[]).includes(v.origen) ? { origen: v.origen as OrigenRequisitos } : {}),
     ...(detalles.length ? { detalles } : {}),
   };
 }

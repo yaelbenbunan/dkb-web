@@ -245,3 +245,14 @@ describe("historial de envíos", () => {
     expect(historialRequisitos(extra).map((h) => h.negocio)).toEqual(["E7", "E6", "E5", "E4", "E3", "E2"]);
   });
 });
+
+describe("origen del envío", () => {
+  const base = { negocio: "Bar Sol", servicios: "Tapas", telefono: "600112233", archivos: [], enviado_en: "2026-12-02T10:00:00Z" };
+
+  test("leerRequisitosGuardados conserva origen y descarta valores desconocidos", () => {
+    expect(leerRequisitosGuardados({ ...base, origen: "web-gratis" })?.origen).toBe("web-gratis");
+    expect(leerRequisitosGuardados({ ...base, origen: "tu-web-gratis" })?.origen).toBe("tu-web-gratis");
+    expect(leerRequisitosGuardados({ ...base, origen: "otra" })?.origen).toBeUndefined();
+    expect(leerRequisitosGuardados(base)).not.toHaveProperty("origen");
+  });
+});

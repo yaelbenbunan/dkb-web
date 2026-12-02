@@ -74,6 +74,7 @@ export async function enviarWebGratisAction(fd: FormData): Promise<ResultadoWebG
     telefono: d.telefono,
     archivos: archivos.archivos,
     enviado_en: new Date().toISOString(),
+    origen: "web-gratis",
     detalles: d.detalles,
   };
 

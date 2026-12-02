@@ -931,7 +931,8 @@ export async function crearTarea(t: {
   vence: string | null;
   venceHora: string | null;
   asignadaA: string | null;
-  creadaPor: string;
+  /** null: la creó el sistema (p. ej. las propuestas automáticas). */
+  creadaPor: string | null;
   notas: string | null;
 }): Promise<Escritura> {
   const r = await db().from("ventas_tareas").insert({
