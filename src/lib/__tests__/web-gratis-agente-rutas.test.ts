@@ -206,6 +206,10 @@ describe("entregar", () => {
       "<!doctype html><html><body><form action=//malo.example></form></body></html>",
       '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=data:text/html,x"></head></html>',
       "<!doctype html<html><body>x</body></html>",
+      '<!doctype html><html><body><a href="&#104;ttps&#x3a;&sol;&sol;malo.example">Ver</a></body></html>',
+      '<!doctype html><html><body><a href="&#x2f;&#x2f;malo.example">Ver</a></body></html>',
+      '<!doctype html><html><body><a href="javascript:location=1">Ver</a></body></html>',
+      '<!doctype html><html><body><svg><a xlink:href="//malo.example"></a></svg></body></html>',
     ];
     for (const html of malos) expect((await ENTREGAR(req("entregar", entrega({ html })))).status, html).toBe(400);
     expect(m.enviar).not.toHaveBeenCalled();

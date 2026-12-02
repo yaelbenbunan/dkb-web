@@ -42,11 +42,24 @@ export function conPoliticaSegura(html: string): string {
  * externas (solo los espacios de nombres de SVG), ni redirecciones. La
  * política de seguridad no frena la navegación, así que se rechaza aquí.
  */
+const ENTIDADES: Record<string, string> = { colon: ":", sol: "/", period: ".", tab: "\t", newline: "\n", lpar: "(", rpar: ")", quot: '"', apos: "'", amp: "&" };
+
+/** Deshace las entidades HTML (`&#104;`, `&#x3a;`, `&sol;`…) para que no escondan direcciones. */
+function sinEntidades(html: string): string {
+  return html
+    .replace(/&#x([0-9a-f]+);?/gi, (_, h: string) => String.fromCodePoint(Number.parseInt(h, 16) % 0x110000))
+    .replace(/&#(\d+);?/g, (_, d: string) => String.fromCodePoint(Number(d) % 0x110000))
+    .replace(/&([a-z]+);/gi, (e, n: string) => ENTIDADES[n.toLowerCase()] ?? e);
+}
+
 export function apuntaFuera(html: string): boolean {
-  if (/https?:\/\/(?!www\.w3\.org\/)/i.test(html)) return true;
-  if (/\b(?:href|src|action|formaction|poster|srcset|data)\s*=\s*["']?\s*\/\//i.test(html)) return true;
-  if (/url\(\s*["']?\s*\/\//i.test(html)) return true;
-  return /<meta[^>]+http-equiv\s*=\s*["']?\s*refresh/i.test(html);
+  return [html, sinEntidades(html)].some(
+    (t) =>
+      /https?:\/\/(?!www\.w3\.org\/)/i.test(t) ||
+      /\b(?:href|src|action|formaction|poster|srcset|data)\s*=\s*["']?\s*(?:\/\/|\\\\|javascript:)/i.test(t) ||
+      /url\(\s*["']?\s*\/\//i.test(t) ||
+      /<meta[^>]+http-equiv\s*=\s*["']?\s*refresh/i.test(t),
+  );
 }
 
 const b64 = z.string().max(MAX_CAPTURA).regex(/^[A-Za-z0-9+/=\s]+$/);
