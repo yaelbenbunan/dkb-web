@@ -26,7 +26,7 @@ import {
   type Usuaria,
 } from "./db";
 import { conFicha, trasCambioDeFase, type EscrituraConFicha } from "./fichas";
-import { faseTrasLlamada, seguimientoTrasLlamada, type Fase } from "./dominio";
+import { esFase, faseDesdeOtraApp, faseTrasLlamada, seguimientoTrasLlamada, type Fase } from "./dominio";
 import { clasificarLeads, parseVentasLeadsCsv, type LeadNuevo } from "./leads-csv";
 import type { ResultadoAccion } from "./resultado";
 import { parsearSecuencia, validarSecuencia } from "./secuencias";
@@ -304,6 +304,39 @@ export async function recibirLeadAnuncio(input: {
   return guardarLeadEntrante({ marca, lead: leido.lead, campana: leido.campana, notaInicial: leido.nota || null, extras: leido.extras });
 }
 
+/**
+ * Otra aplicación (colabs de VitaPets) avisa de que un lead ha dado un paso:
+ * se busca por email o teléfono dentro de la marca y se mueve según
+ * `faseDesdeOtraApp`, apuntado en el historial como «Sistema».
+ */
+export async function cambiarFaseExterna(input: {
+  slug: string;
+  secreto: string | null;
+  datos: unknown;
+}): Promise<{ status: number; body: Record<string, unknown> }> {
+  const marca = await getMarcaPorSlug(input.slug);
+  if (!marca || !secretMatches(input.secreto, marca.webhook_secret)) {
+    return { status: 401, body: { ok: false, error: "unauthorized" } };
+  }
+  const d = typeof input.datos === "object" && input.datos !== null && !Array.isArray(input.datos) ? (input.datos as Record<string, unknown>) : null;
+  const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const email = texto(d?.email);
+  const telefono = texto(d?.telefono);
+  if (!d || (!email && !telefono) || !esFase(d.fase)) {
+    return { status: 400, body: { ok: false, error: "invalid_body" } };
+  }
+  const lead = await buscarLeadPorContacto(marca.id, { email, telefono });
+  if (!lead) return { status: 404, body: { ok: false, error: "lead_no_encontrado" } };
+  const nueva = faseDesdeOtraApp(lead.fase, d.fase);
+  if (!nueva) return { status: 200, body: { ok: true, cambiado: false, fase: lead.fase } };
+  const res = await registrarYAsegurarFicha(
+    { leadId: lead.id, usuariaId: null, tipo: "cambio_fase", nota: texto(d.nota)?.slice(0, 300) ?? null, faseNueva: nueva },
+    null,
+  );
+  if (!res.ok) return { status: 500, body: { ok: false, error: "no_guardado" } };
+  return { status: 200, body: { ok: true, cambiado: true, fase: nueva } };
+}
+
 // Formularios web públicos: la ruta ya ha comprobado origen, trampa y límite.
 export async function recibirLeadFormulario(input: {
   slug: string;
@@ -369,7 +402,7 @@ export async function crearLeadManual(input: {
  */
 async function registrarYAsegurarFicha(
   input: Parameters<typeof registrarActividad>[0],
-  usuaria: Usuaria,
+  usuaria: Usuaria | null,
 ): Promise<EscrituraConFicha> {
   const res = await registrarActividad(input);
   if (!res.ok) return res;

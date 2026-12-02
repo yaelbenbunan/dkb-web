@@ -338,6 +338,20 @@ export function faseTrasLlamada(actual: Fase, resultado: ResultadoLlamada): Fase
   return RANGO_ACTIVO[destino] > RANGO_ACTIVO[actual] ? destino : actual;
 }
 
+/**
+ * Fase en la que queda un lead cuando OTRA aplicación (p. ej. colabs de
+ * VitaPets) avisa de un paso. `null`: no se toca. Dentro del embudo solo se
+ * avanza; «volver a llamar» es lateral, como en `faseTrasLlamada`; cliente y
+ * descartes se aplican siempre, pero un cliente no se mueve; y un lead cerrado
+ * solo se reabre si se interesa o se hace cliente.
+ */
+export function faseDesdeOtraApp(actual: Fase, destino: Fase): Fase | null {
+  if (actual === destino || actual === "cliente") return null;
+  if (!esFaseActiva(actual)) return destino === "interesado" || destino === "cliente" || !esFaseActiva(destino) ? destino : null;
+  if (destino === "volver_a_llamar" || !esFaseActiva(destino)) return destino;
+  return (RANGO_ACTIVO[destino] ?? 99) > (RANGO_ACTIVO[actual] ?? 99) ? destino : null;
+}
+
 /** Un resultado que cierra el lead no deja seguimiento pendiente. */
 export function seguimientoTrasLlamada(
   resultado: ResultadoLlamada,
