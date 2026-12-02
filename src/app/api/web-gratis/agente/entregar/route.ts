@@ -19,27 +19,45 @@ export const TITULO_TAREA = "Revisar landing y pedir cita por WhatsApp";
 const MAX_HTML = 3_000_000;
 const MAX_CAPTURA = 600_000;
 /**
- * Política que se inserta al principio del <head>: la propuesta no puede
- * conectarse a nada ni enviar formularios, aunque alguien colara instrucciones
- * en el cuestionario para que la página lo hiciera. Las políticas se suman: otra
- * meta en el documento no puede relajarla.
+ * Política que se inserta justo detrás del doctype: el navegador la trata como
+ * el primer elemento del <head>, haya lo que haya después (no se busca el <head>
+ * en un HTML que no es de fiar). La propuesta no puede conectarse a nada ni
+ * enviar formularios, aunque alguien colara instrucciones en el cuestionario.
+ * Las políticas se suman: otra meta del documento no puede relajarla. Los
+ * scripts siguen permitidos porque las animaciones los necesitan.
  */
 export const POLITICA_SEGURA =
   "default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
 
+const DOCTYPE = /^\s*<!doctype html\s*>/i;
+
 export function conPoliticaSegura(html: string): string {
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${POLITICA_SEGURA}">`;
-  const head = /<head(\s[^>]*)?>/i.exec(html);
-  if (head) return html.slice(0, head.index + head[0].length) + meta + html.slice(head.index + head[0].length);
-  const doctype = /^\s*<!doctype html[^>]*>/i.exec(html) as RegExpExecArray;
-  return `${doctype[0]}<head>${meta}</head>${html.slice(doctype[0].length)}`;
+  const doctype = DOCTYPE.exec(html);
+  if (!doctype) throw new Error("conPoliticaSegura: el html no empieza por <!doctype html>");
+  return `${doctype[0]}<meta http-equiv="Content-Security-Policy" content="${POLITICA_SEGURA}">${html.slice(doctype[0].length)}`;
+}
+
+/**
+ * La propuesta no puede llevar a ninguna web: ni enlaces ni direcciones
+ * externas (solo los espacios de nombres de SVG), ni redirecciones. La
+ * política de seguridad no frena la navegación, así que se rechaza aquí.
+ */
+export function apuntaFuera(html: string): boolean {
+  if (/https?:\/\/(?!www\.w3\.org\/)/i.test(html)) return true;
+  if (/\b(?:href|src|action|formaction|poster|srcset|data)\s*=\s*["']?\s*\/\//i.test(html)) return true;
+  if (/url\(\s*["']?\s*\/\//i.test(html)) return true;
+  return /<meta[^>]+http-equiv\s*=\s*["']?\s*refresh/i.test(html);
 }
 
 const b64 = z.string().max(MAX_CAPTURA).regex(/^[A-Za-z0-9+/=\s]+$/);
 const esquema = z.object({
   leadId: z.uuid(),
   envio: z.string().min(1).max(40),
-  html: z.string().max(MAX_HTML).refine((h) => /^\s*<!doctype html/i.test(h), "no es html"),
+  html: z
+    .string()
+    .max(MAX_HTML)
+    .refine((h) => DOCTYPE.test(h), "no es html")
+    .refine((h) => !apuntaFuera(h), "apunta fuera"),
   capturas: z.object({ escritorio: b64, movil: b64 }),
   resumen: z.string().trim().min(1).max(1500),
   porConfirmar: z.array(z.string().trim().min(1).max(300)).max(12),

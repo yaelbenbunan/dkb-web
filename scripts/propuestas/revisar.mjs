@@ -38,14 +38,30 @@ const TAMANOS = [
 const navegador = await chromium.launch();
 const graves = [];
 const avisos = [];
-for (const [nombre, ancho, alto, clave] of TAMANOS) {
-  const pagina = await navegador.newPage({ viewport: { width: ancho, height: alto } });
-  pagina.on("pageerror", (e) => graves.push(`${nombre}: error de JavaScript: ${e.message}`));
-  pagina.on("request", (r) => {
-    const u = r.url();
-    if (!u.startsWith("file:") && !u.startsWith("data:") && !u.startsWith("blob:")) graves.push(`${nombre}: petición externa a ${u}`);
+const esLocal = (u) => u.startsWith("file:") || u.startsWith("data:") || u.startsWith("blob:");
+
+/**
+ * La propuesta se abre sin red: cualquier petición externa se bloquea (y se
+ * apunta como fallo grave), así que una página con contenido malicioso no
+ * puede sacar nada del ordenador donde se revisa.
+ */
+async function abrir(opciones, nombre) {
+  const contexto = await navegador.newContext({ ...opciones, offline: true });
+  await contexto.route("**/*", (ruta) => {
+    const u = ruta.request().url();
+    if (esLocal(u)) return ruta.continue();
+    graves.push(`${nombre}: petición externa bloqueada a ${u}`);
+    return ruta.abort();
   });
+  const pagina = await contexto.newPage();
   await pagina.goto(url);
+  return { contexto, pagina };
+}
+
+for (const [nombre, ancho, alto, clave] of TAMANOS) {
+  const { contexto, pagina } = await abrir({ viewport: { width: ancho, height: alto } }, nombre);
+  pagina.on("pageerror", (e) => graves.push(`${nombre}: error de JavaScript: ${e.message}`));
+  await pagina.reload();
   await pagina.waitForTimeout(1500);
   const r = await pagina.evaluate((sel) => {
     const sueltas = [];
@@ -85,10 +101,9 @@ for (const [nombre, ancho, alto, clave] of TAMANOS) {
       if (calidad === 40) graves.push(`${nombre}: la captura pasa de 440 kB y el servidor la rechazaría`);
     }
   }
-  await pagina.close();
+  await contexto.close();
 }
-const quieta = await navegador.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-await quieta.goto(url);
+const { pagina: quieta } = await abrir({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }, "movimiento reducido");
 await quieta.waitForTimeout(800);
 const animaciones = await quieta.evaluate(() => document.getAnimations().filter((a) => a.playState === "running").length);
 if (animaciones) avisos.push(`con movimiento reducido siguen ${animaciones} animaciones en marcha`);

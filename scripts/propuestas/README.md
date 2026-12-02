@@ -30,7 +30,7 @@ termina con código 1 si hay fallos graves:
 
 - La página se sale de lado.
 - Hay errores de JavaScript.
-- Hace peticiones externas.
+- Hace peticiones externas. La página se abre sin red: se bloquean y se apuntan.
 - El formulario no se ve entero al abrir en escritorio o en móvil.
 - Alguna captura pasa de 440 kB incluso con calidad baja.
 

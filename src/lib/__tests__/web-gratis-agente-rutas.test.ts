@@ -191,13 +191,26 @@ describe("entregar", () => {
     expect(m.registrarActividad).not.toHaveBeenCalled();
   });
 
-  test("el html entregado lleva una política que impide conexiones y envíos", async () => {
-    await ENTREGAR(req("entregar", entrega({ html: "<!doctype html><html><head><title>x</title></head><body><form action=https://malo.example></form></body></html>" })));
+  test("el html entregado lleva una política que impide conexiones y envíos, justo tras el doctype", async () => {
+    await ENTREGAR(req("entregar", entrega({ html: "<!doctype html><!-- <head> --><html><head><title>x</title></head><body><form></form></body></html>" })));
     const adjunto = Buffer.from(m.enviar.mock.calls[0][0].attachments[0].content, "base64").toString();
-    expect(adjunto.startsWith('<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="')).toBe(true);
+    expect(adjunto.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy" content="')).toBe(true);
     const politica = /content="([^"]*)"/.exec(adjunto)![1];
     for (const regla of ["default-src 'none'", "form-action 'none'", "connect-src 'none'", "base-uri 'none'"]) expect(politica).toContain(regla);
     expect(m.guardarPropuesta.mock.calls[0][2]).toContain("Content-Security-Policy");
+  });
+
+  test("rechaza enlaces a webs externas, redirecciones y doctypes incompletos", async () => {
+    const malos = [
+      '<!doctype html><html><body><a href="https://malo.example/login">Ver</a></body></html>',
+      "<!doctype html><html><body><form action=//malo.example></form></body></html>",
+      '<!doctype html><html><head><meta http-equiv="refresh" content="0;url=data:text/html,x"></head></html>',
+      "<!doctype html<html><body>x</body></html>",
+    ];
+    for (const html of malos) expect((await ENTREGAR(req("entregar", entrega({ html })))).status, html).toBe(400);
+    expect(m.enviar).not.toHaveBeenCalled();
+    const svg = '<!doctype html><html><body><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg></body></html>';
+    expect((await ENTREGAR(req("entregar", entrega({ html: svg })))).status).toBe(200);
   });
 
   test("las destinatarias se limitan a Paula García y Yael aunque cambie la configuración", async () => {
