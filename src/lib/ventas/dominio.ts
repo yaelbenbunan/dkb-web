@@ -307,6 +307,7 @@ const RANGO_ACTIVO: Record<string, number> = {
   landing_lista: 1,
   interesado: 2,
   muestras: 3,
+  propuesta: 3,
 };
 
 const DESTINO_LLAMADA: Record<ResultadoLlamada, Fase> = {
@@ -349,7 +350,7 @@ export function faseDesdeOtraApp(actual: Fase, destino: Fase): Fase | null {
   if (actual === destino || actual === "cliente") return null;
   if (!esFaseActiva(actual)) return destino === "interesado" || destino === "cliente" || !esFaseActiva(destino) ? destino : null;
   if (destino === "volver_a_llamar" || !esFaseActiva(destino)) return destino;
-  return (RANGO_ACTIVO[destino] ?? 99) > (RANGO_ACTIVO[actual] ?? 99) ? destino : null;
+  return RANGO_ACTIVO[destino] > RANGO_ACTIVO[actual] ? destino : null;
 }
 
 /** Un resultado que cierra el lead no deja seguimiento pendiente. */

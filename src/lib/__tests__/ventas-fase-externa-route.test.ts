@@ -12,7 +12,7 @@ const URL_FASE = "https://www.dinkbit.es/api/ventas/leads/vitapets/fase";
 
 describe("POST /api/ventas/leads/[slug]/fase", () => {
   beforeEach(() => {
-    cambiarMock.mockReset().mockResolvedValue({ status: 200, body: { ok: true, cambiado: true, fase: "contactado" } });
+    cambiarMock.mockReset().mockResolvedValue({ status: 200, body: { ok: true } });
     autenticarMock.mockReset().mockResolvedValue(true);
   });
 
@@ -37,7 +37,7 @@ describe("POST /api/ventas/leads/[slug]/fase", () => {
     });
     const res = await POST(req, { params });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, cambiado: true, fase: "contactado" });
+    expect(await res.json()).toEqual({ ok: true });
     expect(cambiarMock).toHaveBeenCalledWith({ slug: "vitapets", secreto: "s3cret", datos: { email: "a@b.es", fase: "contactado" } });
   });
 });

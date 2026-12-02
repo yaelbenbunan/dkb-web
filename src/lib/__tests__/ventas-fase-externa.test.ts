@@ -70,10 +70,14 @@ describe("cambiarFaseExterna", () => {
     expect((await ok(null)).status).toBe(400);
   });
 
-  test("lead que no está → 404 sin escribir nada", async () => {
+  test("una fase que no es de la marca → 400", async () => {
+    expect((await ok({ email: "a@b.es", fase: "propuesta" })).status).toBe(400);
+  });
+
+  test("lead que no está → la misma respuesta que si estuviera, sin escribir nada", async () => {
     m.buscarLeadPorContacto.mockResolvedValue(null);
     const r = await ok({ telefono: "+34 600 111 222", fase: "contactado" });
-    expect(r).toEqual({ status: 404, body: { ok: false, error: "lead_no_encontrado" } });
+    expect(r).toEqual({ status: 200, body: { ok: true } });
     expect(m.buscarLeadPorContacto).toHaveBeenCalledWith("m1", { email: null, telefono: "+34 600 111 222" });
     expect(m.registrarActividad).not.toHaveBeenCalled();
   });
@@ -81,16 +85,16 @@ describe("cambiarFaseExterna", () => {
   test("avanza la fase como Sistema y con la nota", async () => {
     m.buscarLeadPorContacto.mockResolvedValue({ id: "l1", marca_id: "m1", fase: "nuevo" });
     const r = await ok({ email: "a@b.es", fase: "contactado", nota: "Colabs: invitación enviada" });
-    expect(r).toEqual({ status: 200, body: { ok: true, cambiado: true, fase: "contactado" } });
+    expect(r).toEqual({ status: 200, body: { ok: true } });
     expect(m.registrarActividad).toHaveBeenCalledWith({
       leadId: "l1", usuariaId: null, tipo: "cambio_fase", nota: "Colabs: invitación enviada", faseNueva: "contactado",
     });
   });
 
-  test("no retrocede: deja la fase y lo dice", async () => {
+  test("no retrocede, y no cuenta en qué fase está", async () => {
     m.buscarLeadPorContacto.mockResolvedValue({ id: "l1", marca_id: "m1", fase: "interesado" });
     const r = await ok({ email: "a@b.es", fase: "contactado" });
-    expect(r).toEqual({ status: 200, body: { ok: true, cambiado: false, fase: "interesado" } });
+    expect(r).toEqual({ status: 200, body: { ok: true } });
     expect(m.registrarActividad).not.toHaveBeenCalled();
   });
 

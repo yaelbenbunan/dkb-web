@@ -26,7 +26,7 @@ import {
   type Usuaria,
 } from "./db";
 import { conFicha, trasCambioDeFase, type EscrituraConFicha } from "./fichas";
-import { esFase, faseDesdeOtraApp, faseTrasLlamada, seguimientoTrasLlamada, type Fase } from "./dominio";
+import { esFase, faseDesdeOtraApp, flujoDeMarca, faseTrasLlamada, seguimientoTrasLlamada, type Fase } from "./dominio";
 import { clasificarLeads, parseVentasLeadsCsv, type LeadNuevo } from "./leads-csv";
 import type { ResultadoAccion } from "./resultado";
 import { parsearSecuencia, validarSecuencia } from "./secuencias";
@@ -322,19 +322,21 @@ export async function cambiarFaseExterna(input: {
   const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   const email = texto(d?.email);
   const telefono = texto(d?.telefono);
-  if (!d || (!email && !telefono) || !esFase(d.fase)) {
+  if (!d || (!email && !telefono) || !esFase(d.fase) || !flujoDeMarca(marca.slug).fases.includes(d.fase)) {
     return { status: 400, body: { ok: false, error: "invalid_body" } };
   }
+  // Misma respuesta exista o no el lead y cambie o no: no sirve para saber quién está ni en qué fase.
+  const hecho = { status: 200, body: { ok: true } };
   const lead = await buscarLeadPorContacto(marca.id, { email, telefono });
-  if (!lead) return { status: 404, body: { ok: false, error: "lead_no_encontrado" } };
+  if (!lead) return hecho;
   const nueva = faseDesdeOtraApp(lead.fase, d.fase);
-  if (!nueva) return { status: 200, body: { ok: true, cambiado: false, fase: lead.fase } };
+  if (!nueva) return hecho;
   const res = await registrarYAsegurarFicha(
     { leadId: lead.id, usuariaId: null, tipo: "cambio_fase", nota: texto(d.nota)?.slice(0, 300) ?? null, faseNueva: nueva },
     null,
   );
   if (!res.ok) return { status: 500, body: { ok: false, error: "no_guardado" } };
-  return { status: 200, body: { ok: true, cambiado: true, fase: nueva } };
+  return hecho;
 }
 
 // Formularios web públicos: la ruta ya ha comprobado origen, trampa y límite.
