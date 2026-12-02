@@ -32,7 +32,9 @@ import {
   type ColumnaId,
   type ColumnaTablero,
 } from "@/lib/ventas/tablero";
+import type { AvisoWhatsApp } from "@/lib/ventas/whatsapp-manual";
 import { eliminarLeadTableroAction, moverLeadAction } from "../../../acciones-leads";
+import { BotonWhatsApp } from "../../../_componentes/BotonWhatsApp";
 import { FaseEtiqueta } from "../../../_componentes/FaseEtiqueta";
 import { Mensaje } from "../../../_componentes/Mensaje";
 import { botonSecundario } from "../../../_componentes/estilos";
@@ -64,6 +66,8 @@ export interface TarjetaLead {
   email: string | null;
   fase: Fase;
   excluido: boolean;
+  /** Enlaces del botón de WhatsApp; null si no le toca. */
+  whatsapp: AvisoWhatsApp | null;
   proximo_seguimiento: string | null;
   proximo_seguimiento_hora: string | null;
   created_at: string;
@@ -484,6 +488,9 @@ function Tarjeta({
           {lead.ultima_nota.texto}
         </p>
       )}
+
+      {/* Mientras se mueve a otra fase en pantalla, el botón ya no toca. */}
+      {lead.whatsapp && lead.fase === "landing_lista" && <BotonWhatsApp aviso={lead.whatsapp} negocio={lead.negocio} />}
 
       <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 6 }}>
         {lead.telefono && (

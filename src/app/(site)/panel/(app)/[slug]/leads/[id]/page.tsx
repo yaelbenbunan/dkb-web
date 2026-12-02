@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CONTACT_INFO } from "@/lib/contact-info";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
 import { buscarMarcaPorLeadOrigen, getLead, listActividadLead, listUsuarias, SQL_FICHAS_AUTO } from "@/lib/ventas/db";
 import { MARCA_DINKBIT_SLUG, ORIGEN_LABELS } from "@/lib/ventas/dominio";
 import { describirActividad } from "@/lib/ventas/historial";
 import { formatoFechaHora, formatoSeguimiento } from "@/lib/ventas/metricas";
 import { esAsignableEnMarca, puedeEliminarLeads } from "@/lib/ventas/rutas";
+import { avisoLandingLista } from "@/lib/ventas/whatsapp-manual";
+import { BotonWhatsApp } from "../../../../_componentes/BotonWhatsApp";
 import { FaseEtiqueta } from "../../../../_componentes/FaseEtiqueta";
 import { MarcaCabecera } from "../../../../_componentes/MarcaCabecera";
 import { tarjeta, titulo } from "../../../../_componentes/estilos";
@@ -34,6 +37,8 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
       ? await buscarMarcaPorLeadOrigen(lead.id)
       : undefined;
 
+  const whatsapp = avisoLandingLista(marca.slug, lead, usuaria);
+
   return (
     <div>
       <MarcaCabecera marca={marca} activa="leads" rol={usuaria.rol} />
@@ -53,6 +58,14 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
             <div><strong>Alta:</strong> {formatoFechaHora(lead.created_at)}</div>
             <div><strong>Próximo seguimiento:</strong> {lead.proximo_seguimiento ? formatoSeguimiento(lead.proximo_seguimiento, lead.proximo_seguimiento_hora ?? null) : "—"}</div>
             {lead.telefono && <a href={`tel:${lead.telefono}`} style={{ color: "#187bef", fontWeight: 600 }}>Llamar a {lead.telefono}</a>}
+            {whatsapp && (
+              <>
+                <BotonWhatsApp aviso={whatsapp} negocio={lead.negocio} />
+                <span style={{ fontSize: 12, color: "#64748b" }}>
+                  Usa el WhatsApp de Dinkbit ({CONTACT_INFO.phone}). Revisa el mensaje y envíalo tú. Después, cambia la fase.
+                </span>
+              </>
+            )}
             <Asignacion slug={slug} leadId={lead.id} asignadaA={lead.asignada_a} usuarias={activas} />
           </section>
           <DatosLead slug={slug} lead={lead} />

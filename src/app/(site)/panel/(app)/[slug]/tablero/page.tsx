@@ -6,6 +6,7 @@ import { TIPO_NEGOCIO_LABELS } from "@/lib/ventas/dominio";
 import { ahoraMadrid, formatoFechaHora } from "@/lib/ventas/metricas";
 import { filtrarPorOrigen, leerFiltroOrigen, opcionesOrigen } from "@/lib/ventas/filtros-origen";
 import { estadoSeguimiento, iniciales } from "@/lib/ventas/tablero";
+import { avisoLandingLista } from "@/lib/ventas/whatsapp-manual";
 import { FiltrosOrigen } from "../../../_componentes/FiltrosOrigen";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
 import { Tablero, type TarjetaLead } from "./Tablero";
@@ -52,6 +53,7 @@ export default async function TableroPage({
         email: l.email,
         fase: l.fase,
         excluido: l.excluido,
+        whatsapp: avisoLandingLista(marca.slug, l, usuaria),
         proximo_seguimiento: l.proximo_seguimiento,
         proximo_seguimiento_hora: l.proximo_seguimiento_hora ?? null,
         created_at: l.created_at,

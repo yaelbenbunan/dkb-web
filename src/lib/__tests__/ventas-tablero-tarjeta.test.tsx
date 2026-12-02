@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 const acciones = vi.hoisted(() => ({ moverLeadAction: vi.fn(), eliminarLeadTableroAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }));
@@ -18,6 +18,7 @@ const lead: TarjetaLead = {
   email: "laura@clinicasol.es",
   fase: "nuevo",
   excluido: false,
+  whatsapp: null,
   proximo_seguimiento: null,
   proximo_seguimiento_hora: null,
   created_at: "2026-10-19T08:00:00Z",
@@ -33,6 +34,46 @@ describe("Tablero: tarjeta", () => {
     expect(screen.getByText("Laura Gómez")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "600112233" })).toHaveAttribute("href", "tel:600112233");
     expect(screen.getByRole("link", { name: "laura@clinicasol.es" })).toHaveAttribute("href", "mailto:laura@clinicasol.es");
+  });
+});
+
+describe("Tablero: botón de WhatsApp en «Landing lista»", () => {
+  const whatsapp = { web: "https://web.whatsapp.com/send?phone=34600112233&text=Hola", app: "https://wa.me/34600112233?text=Hola", fijo: false };
+  const pintar = (cambios: Partial<TarjetaLead>) =>
+    render(<Tablero slug="dinkbit" leads={[{ ...lead, ...cambios }]} ahora={{ fecha: "2026-12-01", hora: "10:00" }} filtrosLista={{ mias: false, atrasados: false, q: "" }} />);
+  const boton = () => screen.queryByRole("link", { name: /Pedir cita por WhatsApp a Clínica Sol/ });
+  /** Pulsa sin navegar (jsdom no sabe) y devuelve la dirección a la que iría. */
+  const destinoAlPulsar = () => {
+    const el = boton()!;
+    el.addEventListener("click", (e) => e.preventDefault());
+    fireEvent.click(el);
+    return el.getAttribute("href");
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  test("en el ordenador abre WhatsApp Web en otra pestaña y no mueve el lead", () => {
+    pintar({ fase: "landing_lista", whatsapp });
+    expect(boton()).toHaveAttribute("target", "_blank");
+    expect(destinoAlPulsar()).toBe(whatsapp.web);
+    expect(acciones.moverLeadAction).not.toHaveBeenCalled();
+  });
+
+  test("en el móvil abre la app", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
+    pintar({ fase: "landing_lista", whatsapp });
+    expect(destinoAlPulsar()).toBe(whatsapp.app);
+  });
+
+  test("avisa si es un fijo y no sale sin enlaces ni en otra fase", () => {
+    const { unmount } = pintar({ fase: "landing_lista", whatsapp: { ...whatsapp, fijo: true } });
+    expect(screen.getByText(/Es un fijo/)).toBeInTheDocument();
+    unmount();
+    const otra = pintar({ fase: "interesado", whatsapp });
+    expect(boton()).toBeNull();
+    otra.unmount();
+    pintar({ fase: "landing_lista", whatsapp: null });
+    expect(boton()).toBeNull();
   });
 });
 

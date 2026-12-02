@@ -15,6 +15,8 @@ export const FASES = [
   "nuevo",
   "contactado",
   "volver_a_llamar",
+  /** Solo dinkbit: la propuesta de web está hecha y falta pedir cita para enseñarla. */
+  "landing_lista",
   "interesado",
   "muestras",
   /** El paso avanzado de dinkbit, que vende servicios: en vez de muestras, una propuesta. */
@@ -32,6 +34,7 @@ export type Fase = (typeof FASES)[number];
 export const FASE_LABELS: Record<Fase, string> = {
   nuevo: "Nuevo",
   contactado: "Contactado",
+  landing_lista: "Landing lista",
   interesado: "Interesado",
   muestras: "Muestras enviadas",
   propuesta: "Propuesta enviada",
@@ -46,6 +49,7 @@ export const FASE_LABELS: Record<Fase, string> = {
 export const FASE_COLORES: Record<Fase, { bg: string; text: string }> = {
   nuevo: { bg: "#e2e8f0", text: "#334155" },
   contactado: { bg: "#dbeafe", text: "#1e40af" },
+  landing_lista: { bg: "#cffafe", text: "#155e75" },
   interesado: { bg: "#fef3c7", text: "#92400e" },
   muestras: { bg: "#ede9fe", text: "#5b21b6" },
   propuesta: { bg: "#e0e7ff", text: "#3730a3" },
@@ -66,6 +70,7 @@ export const FASES_ACTIVAS: readonly Fase[] = [
   "nuevo",
   "contactado",
   "volver_a_llamar",
+  "landing_lista",
   "interesado",
   "muestras",
   "propuesta",
@@ -103,6 +108,9 @@ export interface FlujoMarca {
   activas: readonly Fase[];
   /** Camino principal: el botón «→» y el menú «Mover a…». */
   camino: readonly Fase[];
+  /** Fases por las que solo pasan algunos leads: se eligen a mano («Mover a…» o
+   *  arrastrando) y «→» se las salta. `antesDe` es la fase del camino que les sigue. */
+  opcionales: readonly { fase: Fase; antesDe: Fase }[];
   /** El paso entre «Interesado» y «Cliente». */
   pasoAvanzado: "muestras" | "propuesta";
   /** Si la marca envía muestras (tarea automática, botón y resultado «Pide muestras»). */
@@ -117,11 +125,13 @@ export interface FlujoMarca {
  */
 export function flujoDeMarca(slug: string): FlujoMarca {
   const paso = slug === MARCA_DINKBIT_SLUG ? "propuesta" : "muestras";
-  const activas: Fase[] = ["nuevo", "contactado", "volver_a_llamar", "interesado", paso];
+  const opcionales: { fase: Fase; antesDe: Fase }[] = slug === MARCA_DINKBIT_SLUG ? [{ fase: "landing_lista", antesDe: "interesado" }] : [];
+  const activas: Fase[] = ["nuevo", "contactado", "volver_a_llamar", ...opcionales.map((o) => o.fase), "interesado", paso];
   return {
     fases: [...activas, "cliente", ...FASES_DESCARTE],
     activas,
     camino: ["nuevo", "contactado", "interesado", paso, "cliente"],
+    opcionales,
     pasoAvanzado: paso,
     conMuestras: paso === "muestras",
   };
@@ -294,6 +304,7 @@ const RANGO_ACTIVO: Record<string, number> = {
   nuevo: 0,
   contactado: 1,
   volver_a_llamar: 1,
+  landing_lista: 1,
   interesado: 2,
   muestras: 3,
 };

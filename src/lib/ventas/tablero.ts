@@ -19,17 +19,14 @@ export interface ColumnaTablero {
   destino: Fase | null;
 }
 
-const BASE: readonly Fase[] = ["nuevo", "contactado", "volver_a_llamar", "interesado"];
-
 /**
  * Columnas del tablero de una marca. Todas iguales salvo el paso avanzado:
  * «Muestras enviadas» en las marcas de producto, «Propuesta enviada» en
- * dinkbit (ver `flujoDeMarca`).
+ * dinkbit, que además tiene «Landing lista» (ver `flujoDeMarca`).
  */
 export function columnasTablero(slug: string): ColumnaTablero[] {
-  const paso = flujoDeMarca(slug).pasoAvanzado;
   return [
-    ...[...BASE, paso].map((f) => ({ id: f, titulo: FASE_LABELS[f], fases: [f], destino: f })),
+    ...flujoDeMarca(slug).activas.map((f) => ({ id: f, titulo: FASE_LABELS[f], fases: [f], destino: f })),
     { id: "cliente", titulo: "Cliente", fases: ["cliente"], destino: "cliente" },
     { id: "descartados", titulo: "Descartados", fases: ["perdido", "no_interesa", "ilocalizable"], destino: null },
   ];
@@ -57,7 +54,9 @@ export function columnaDeFase(fase: Fase, slug: string): ColumnaId | null {
 
 /** Paso siguiente del botón «→». En Cliente y en las fases cerradas no hay. */
 export function siguienteFase(fase: Fase, slug: string): Fase | null {
-  const camino = flujoDeMarca(slug).camino;
+  const { camino, opcionales } = flujoDeMarca(slug);
+  const opcional = opcionales.find((o) => o.fase === fase);
+  if (opcional) return opcional.antesDe;
   const i = camino.indexOf(fase);
   return i >= 0 && i < camino.length - 1 ? camino[i + 1] : null;
 }
@@ -68,7 +67,8 @@ export function siguienteFase(fase: Fase, slug: string): Fase | null {
  * botón «→» no hace) como para leads descartados (permite recuperarlos).
  */
 export function fasesDestino(actual: Fase, slug: string): Fase[] {
-  return flujoDeMarca(slug).camino.filter((f) => f !== actual);
+  const { camino, opcionales } = flujoDeMarca(slug);
+  return camino.flatMap((f) => [...opcionales.filter((o) => o.antesDe === f).map((o) => o.fase), f]).filter((f) => f !== actual);
 }
 
 /**

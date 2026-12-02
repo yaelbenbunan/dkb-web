@@ -104,6 +104,8 @@ export function etapasEmbudo(slug: string): readonly EtapaEmbudo[] {
 const RANGO: Record<Fase, number> = {
   nuevo: 0,
   fuera_de_perfil: 0,
+  // Que la landing esté hecha no significa que se haya hablado con el lead.
+  landing_lista: 0,
   contactado: 1,
   volver_a_llamar: 1,
   perdido: 1,

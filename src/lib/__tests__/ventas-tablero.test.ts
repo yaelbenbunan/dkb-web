@@ -28,8 +28,8 @@ describe("columnas del tablero", () => {
   test("cada fase está en una columna como mucho, y las archivadas en ninguna", () => {
     // «Fuera de perfil» se archiva: es la única que no se pinta en el tablero.
     const ARCHIVADAS: readonly string[] = ["fuera_de_perfil"];
-    // «Propuesta» no es de Hydrup: no tiene columna propia (cae en «Otros»).
-    for (const fase of FASES.filter((f) => f !== "propuesta")) {
+    // «Propuesta» y «Landing lista» no son de Hydrup: sin columna propia (caen en «Otros»).
+    for (const fase of FASES.filter((f) => f !== "propuesta" && f !== "landing_lista")) {
       const columnas = columnasTablero("hydrup").filter((c) => c.fases.includes(fase));
       expect(columnas).toHaveLength(ARCHIVADAS.includes(fase) ? 0 : 1);
     }
@@ -225,7 +225,7 @@ describe("iniciales", () => {
 describe("tablero por marca", () => {
   test("dinkbit: Propuesta enviada en lugar de Muestras", () => {
     const cols = columnasTablero("dinkbit");
-    expect(cols.map((c) => c.id)).toEqual(["nuevo", "contactado", "volver_a_llamar", "interesado", "propuesta", "cliente", "descartados"]);
+    expect(cols.map((c) => c.id)).toEqual(["nuevo", "contactado", "volver_a_llamar", "landing_lista", "interesado", "propuesta", "cliente", "descartados"]);
     expect(cols.find((c) => c.id === "propuesta")?.titulo).toBe("Propuesta enviada");
     expect(siguienteFase("interesado", "dinkbit")).toBe("propuesta");
     expect(siguienteFase("propuesta", "dinkbit")).toBe("cliente");
@@ -236,5 +236,6 @@ describe("tablero por marca", () => {
     expect(agruparEnColumnas([{ fase: "muestras" as const }], "dinkbit").otros).toHaveLength(1);
     expect(agruparEnColumnas([{ fase: "propuesta" as const }], "hydrup").otros).toHaveLength(1);
     expect(columnaDeFase("propuesta", "hydrup")).toBe("otros");
+    expect(columnaDeFase("landing_lista", "hydrup")).toBe("otros");
   });
 });
