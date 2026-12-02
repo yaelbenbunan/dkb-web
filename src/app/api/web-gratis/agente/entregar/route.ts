@@ -52,11 +52,26 @@ function sinEntidades(html: string): string {
     .replace(/&([a-z]+);/gi, (e, n: string) => ENTIDADES[n.toLowerCase()] ?? e);
 }
 
+/** Atributos que pueden llevar una dirección. */
+const ATRIBUTO_URL = /\b(?:href|src|srcset|action|formaction|poster|data|ping|background|xlink:href|cite|manifest|longdesc)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
+
+/**
+ * Lista de lo permitido: un valor solo vale si, tras quitar espacios y
+ * caracteres de control (como hace el navegador), es un ancla (#…), una imagen
+ * incrustada (data:/blob:) o una ruta local sin protocolo ni «//».
+ */
+function valorPermitido(valor: string): boolean {
+  const v = valor.replace(/[\u0000- \u007f]+/g, "").toLowerCase();
+  if (v === "" || v.startsWith("#") || v.startsWith("data:") || v.startsWith("blob:")) return true;
+  if (v.startsWith("//") || v.startsWith("\\") || v.startsWith("/\\")) return false;
+  return !/^[a-z][a-z0-9+.-]*:/.test(v);
+}
+
 export function apuntaFuera(html: string): boolean {
   return [html, sinEntidades(html)].some(
     (t) =>
       /https?:\/\/(?!www\.w3\.org\/)/i.test(t) ||
-      /\b(?:href|src|action|formaction|poster|srcset|data)\s*=\s*["']?\s*(?:\/\/|\\\\|javascript:)/i.test(t) ||
+      [...t.matchAll(ATRIBUTO_URL)].some((m) => !valorPermitido(sinEntidades(m[1] ?? m[2] ?? m[3] ?? ""))) ||
       /url\(\s*["']?\s*\/\//i.test(t) ||
       /<meta[^>]+http-equiv\s*=\s*["']?\s*refresh/i.test(t),
   );

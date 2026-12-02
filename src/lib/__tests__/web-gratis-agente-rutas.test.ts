@@ -210,7 +210,14 @@ describe("entregar", () => {
       '<!doctype html><html><body><a href="&#x2f;&#x2f;malo.example">Ver</a></body></html>',
       '<!doctype html><html><body><a href="javascript:location=1">Ver</a></body></html>',
       '<!doctype html><html><body><svg><a xlink:href="//malo.example"></a></svg></body></html>',
+      '<!doctype html><html><body><a href="java&#9;script:alert(1)">Ver</a></body></html>',
+      "<!doctype html><html><body><a href=\" jav\tascript:x\">Ver</a></body></html>",
+      '<!doctype html><html><body><img src="ftp:malo.example/x.png"></body></html>',
+      '<!doctype html><html><body><table background="//malo.example/f.png"></table><a ping="/x" href="#a">a</a></body></html>',
     ];
+    const bien = '<!doctype html><html><body><a href="#contacto">a</a><img src="data:image/webp;base64,AAAA"><a href="otra.html">b</a></body></html>';
+    expect((await ENTREGAR(req("entregar", entrega({ html: bien })))).status).toBe(200);
+    m.enviar.mockClear();
     for (const html of malos) expect((await ENTREGAR(req("entregar", entrega({ html })))).status, html).toBe(400);
     expect(m.enviar).not.toHaveBeenCalled();
     const svg = '<!doctype html><html><body><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg></body></html>';
