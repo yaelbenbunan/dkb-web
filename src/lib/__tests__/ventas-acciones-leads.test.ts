@@ -205,6 +205,40 @@ describe("acciones de leads", () => {
 
 });
 
+describe("embudo «Web gratis»", () => {
+  const LEAD_WG = { id: "l1", marca_id: "m2", fase: "nuevo", origen_detalle: "web-gratis", extra: null };
+  beforeEach(() => {
+    m.accesoMarcaAccion.mockResolvedValue({ ok: true, usuaria: USUARIA, marca: MARCA_DINKBIT });
+  });
+
+  test("un lead de «Web gratis» se mueve por sus fases", async () => {
+    m.getLead.mockResolvedValue(LEAD_WG);
+    expect(await moverLeadAction("dinkbit", "l1", "cita_agendada")).toEqual({ ok: true });
+    expect(m.moverLead).toHaveBeenCalledWith({ usuaria: USUARIA, leadId: "l1", fase: "cita_agendada" });
+  });
+
+  test("pero no a fases del tablero general", async () => {
+    m.getLead.mockResolvedValue(LEAD_WG);
+    expect(await moverLeadAction("dinkbit", "l1", "contactado")).toEqual({ ok: false, error: "Esa fase no es de esta marca." });
+  });
+
+  test("Cliente y Rechazado solo desde su formulario", async () => {
+    m.getLead.mockResolvedValue(LEAD_WG);
+    for (const fase of ["cliente", "rechazado"]) {
+      expect(await moverLeadAction("dinkbit", "l1", fase)).toEqual({ ok: false, error: "Para pasarlo a Cliente o a Rechazado, usa el formulario de la ficha." });
+      expect(await cambiarFaseAction("dinkbit", "l1", null, fd({ fase }))).toEqual({ ok: false, error: "Para pasarlo a Cliente o a Rechazado, usa el formulario de la ficha." });
+    }
+    expect(m.moverLead).not.toHaveBeenCalled();
+    expect(m.cambiarFaseManual).not.toHaveBeenCalled();
+  });
+
+  test("un lead normal de dinkbit no puede ir a «Cita agendada»", async () => {
+    m.getLead.mockResolvedValue({ id: "l1", marca_id: "m2", fase: "nuevo", origen_detalle: null, extra: null });
+    expect(await moverLeadAction("dinkbit", "l1", "cita_agendada")).toEqual({ ok: false, error: "Esa fase no es de esta marca." });
+    expect(await moverLeadAction("dinkbit", "l1", "contactado")).toEqual({ ok: true });
+  });
+});
+
 describe("acceso por marca", () => {
   const SIN_PERMISO = { ok: false, error: "No tienes permiso para esto." };
 

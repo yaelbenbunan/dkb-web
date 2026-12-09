@@ -8,7 +8,7 @@ import { filtrarPorOrigen, leerFiltroOrigen, opcionesOrigen } from "@/lib/ventas
 import { estadoSeguimiento, iniciales } from "@/lib/ventas/tablero";
 import { asegurarEnlace } from "@/lib/propuesta-db";
 import { urlEnlace } from "@/lib/propuesta-enlace";
-import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
+import { EMBUDO_WEB_GRATIS, MARCA_DINKBIT_SLUG, esLeadWebGratis } from "@/lib/ventas/dominio";
 import { avisoLandingLista, avisoRevisionCliente } from "@/lib/ventas/whatsapp-manual";
 import { FiltrosOrigen } from "../../../_componentes/FiltrosOrigen";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
@@ -19,7 +19,7 @@ export default async function TableroPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ mias?: string; atrasados?: string; q?: string; canal?: string; campana?: string; etiqueta?: string }>;
+  searchParams: Promise<{ mias?: string; atrasados?: string; q?: string; canal?: string; campana?: string; etiqueta?: string; embudo?: string }>;
 }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const { usuaria, marca } = await requireAccesoMarca(slug, "tablero");
@@ -36,7 +36,11 @@ export default async function TableroPage({
   ]);
   const nombres = new Map(usuarias.map((u) => [u.id, u.nombre]));
   const opciones = opcionesOrigen(cargados);
-  const todos = filtrarPorOrigen(cargados, origen);
+  // dinkbit tiene dos tableros: el general y «Web gratis» (?embudo=web-gratis). Cada lead sale solo en el suyo.
+  const conEmbudo = marca.slug === MARCA_DINKBIT_SLUG;
+  const webGratis = conEmbudo && sp.embudo === "web-gratis";
+  const flujo = webGratis ? EMBUDO_WEB_GRATIS : slug;
+  const todos = filtrarPorOrigen(cargados, origen).filter((l) => !conEmbudo || esLeadWebGratis(l) === webGratis);
 
   // Al cliente solo van datos planos del lead: nada de la marca (lleva el secreto del webhook).
   // «Revisión del cliente»: el botón de WhatsApp lleva el enlace para comentar la propuesta.
@@ -79,7 +83,7 @@ export default async function TableroPage({
 
   const filtro = (extra: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const valores = { mias: mias ? "1" : undefined, atrasados: atrasados ? "1" : undefined, q: q || undefined, ...origen, ...extra };
+    const valores = { embudo: webGratis ? "web-gratis" : undefined, mias: mias ? "1" : undefined, atrasados: atrasados ? "1" : undefined, q: q || undefined, ...origen, ...extra };
     Object.entries(valores).forEach(([k, v]) => v && p.set(k, v));
     const s = p.toString();
     return `/panel/${slug}/tablero${s ? `?${s}` : ""}`;
@@ -99,12 +103,19 @@ export default async function TableroPage({
     <div>
       <MarcaCabecera marca={marca} activa="tablero" rol={usuaria.rol} />
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        {conEmbudo && (
+          <div role="tablist" aria-label="Tablero" style={{ display: "flex", gap: 6 }}>
+            <Link href={`/panel/${slug}/tablero`} role="tab" aria-selected={!webGratis} style={{ ...chip(!webGratis), fontWeight: 700, fontSize: 14 }}>General</Link>
+            <Link href={`/panel/${slug}/tablero?embudo=web-gratis`} role="tab" aria-selected={webGratis} style={{ ...chip(webGratis), fontWeight: 700, fontSize: 14 }}>Web gratis</Link>
+          </div>
+        )}
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           <Link href={filtro({ mias: undefined, atrasados: undefined, q: undefined })} style={chip(!mias && !atrasados && !q)}>Todos</Link>
           <Link href={filtro({ mias: mias ? undefined : "1" })} style={chip(mias)}>Solo mías</Link>
           <Link href={filtro({ atrasados: atrasados ? undefined : "1" })} style={chip(atrasados)}>Seguimiento atrasado</Link>
           <span style={{ fontSize: 13, color: "#64748b", marginLeft: 6 }}>{leads.length} leads</span>
           <form action={`/panel/${slug}/tablero`} style={{ marginLeft: "auto" }}>
+            {webGratis && <input type="hidden" name="embudo" value="web-gratis" />}
             {mias && <input type="hidden" name="mias" value="1" />}
             {atrasados && <input type="hidden" name="atrasados" value="1" />}
             <input
@@ -121,10 +132,10 @@ export default async function TableroPage({
           accion={`/panel/${slug}/tablero`}
           valores={origen}
           opciones={opciones}
-          ocultos={{ mias: mias ? "1" : undefined, atrasados: atrasados ? "1" : undefined, q: q || undefined }}
+          ocultos={{ embudo: webGratis ? "web-gratis" : undefined, mias: mias ? "1" : undefined, atrasados: atrasados ? "1" : undefined, q: q || undefined }}
         />
 
-        <Tablero slug={slug} leads={leads} ahora={ahora} filtrosLista={{ mias, atrasados, q }} puedeEliminar={puedeEliminarLeads(usuaria)} />
+        <Tablero slug={slug} flujo={flujo} leads={leads} ahora={ahora} filtrosLista={{ mias, atrasados, q }} puedeEliminar={puedeEliminarLeads(usuaria)} />
       </div>
     </div>
   );

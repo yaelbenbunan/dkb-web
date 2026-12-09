@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { FASE_COLORES, FASE_LABELS, type Fase } from "@/lib/ventas/dominio";
+import { EMBUDO_WEB_GRATIS, FASE_COLORES, FASE_LABELS, type Fase } from "@/lib/ventas/dominio";
 import { formatoSeguimiento, type Ahora } from "@/lib/ventas/metricas";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 import {
@@ -85,12 +85,15 @@ const COLOR_SEGUIMIENTO = {
 
 export function Tablero({
   slug,
+  flujo = slug,
   leads,
   ahora,
   filtrosLista,
   puedeEliminar = false,
 }: {
   slug: string;
+  /** Clave del embudo (el slug, o EMBUDO_WEB_GRATIS para el tablero «Web gratis»). */
+  flujo?: string;
   leads: TarjetaLead[];
   ahora: Ahora;
   filtrosLista: { mias: boolean; atrasados: boolean; q: string };
@@ -120,9 +123,10 @@ export function Tablero({
   // ni recorte), no document.body — ver el porqué junto a Z_MENU más arriba.
   const portalRef = useRef<HTMLDivElement>(null);
 
-  const grupos = agruparEnColumnas(visibles, slug);
+  const router = useRouter();
+  const grupos = agruparEnColumnas(visibles, flujo);
   // «Otros» (fases que no son de la marca) solo aparece si tiene algo.
-  const columnas = [...columnasTablero(slug), ...(grupos[COLUMNA_OTROS.id].length > 0 ? [COLUMNA_OTROS] : [])];
+  const columnas = [...columnasTablero(flujo), ...(grupos[COLUMNA_OTROS.id].length > 0 ? [COLUMNA_OTROS] : [])];
   const origenArrastre = arrastrando ? visibles.find((l) => l.id === arrastrando) : undefined;
 
   function registrarRef(id: string, el: HTMLElement | null) {
@@ -132,6 +136,11 @@ export function Tablero({
 
   function mover(lead: TarjetaLead, fase: Fase) {
     if (lead.fase === fase || enMarcha.has(lead.id)) return;
+    // «Web gratis»: Cliente pide los datos de facturación y Rechazado el motivo, en la ficha.
+    if (flujo === EMBUDO_WEB_GRATIS && (fase === "cliente" || fase === "rechazado")) {
+      router.push(`/panel/${slug}/leads/${lead.id}?accion=${fase}#cambiar-fase`);
+      return;
+    }
     setAviso(null);
     setEnMarcha((s) => new Set(s).add(lead.id));
     startTransition(async () => {
@@ -177,6 +186,10 @@ export function Tablero({
   }
 
   function abrirDescarte(lead: TarjetaLead) {
+    if (flujo === EMBUDO_WEB_GRATIS) {
+      mover(lead, "rechazado");
+      return;
+    }
     focoTrasDescarte.current = cardRefs.current.get(lead.id) ?? null;
     setDescartando(lead);
   }
@@ -193,7 +206,7 @@ export function Tablero({
     setSobre(null);
     setArrastrando(null);
     const lead = visibles.find((l) => l.id === id);
-    if (!lead || columna.id === COLUMNA_OTROS.id || columnaDeFase(lead.fase, slug) === columna.id) return;
+    if (!lead || columna.id === COLUMNA_OTROS.id || columnaDeFase(lead.fase, flujo) === columna.id) return;
     if (columna.destino === null) abrirDescarte(lead);
     else mover(lead, columna.destino);
   }
@@ -208,7 +221,7 @@ export function Tablero({
         {columnas.map((columna) => {
           const todas = ordenarPorUrgencia(grupos[columna.id], ahora);
           const destacada = sobre === columna.id;
-          const aceptaSoltar = origenArrastre !== undefined && columna.id !== COLUMNA_OTROS.id && columnaDeFase(origenArrastre.fase, slug) !== columna.id;
+          const aceptaSoltar = origenArrastre !== undefined && columna.id !== COLUMNA_OTROS.id && columnaDeFase(origenArrastre.fase, flujo) !== columna.id;
           const color = columna.fases[0] ? FASE_COLORES[columna.fases[0]] : { bg: "#f1f5f9", text: "#64748b" };
           const ancho = columna.id === "descartados" ? 260 : 300;
           return (
@@ -264,6 +277,7 @@ export function Tablero({
                   <Tarjeta
                     key={lead.id}
                     slug={slug}
+                    flujo={flujo}
                     lead={lead}
                     ahora={ahora}
                     arrastrandose={arrastrando === lead.id}
@@ -309,6 +323,7 @@ export function Tablero({
 
 function Tarjeta({
   slug,
+  flujo,
   lead,
   ahora,
   arrastrandose,
@@ -323,6 +338,7 @@ function Tarjeta({
   portalRef,
 }: {
   slug: string;
+  flujo: string;
   lead: TarjetaLead;
   ahora: Ahora;
   arrastrandose: boolean;
@@ -338,7 +354,7 @@ function Tarjeta({
 }) {
   const router = useRouter();
   const ficha = `/panel/${slug}/leads/${lead.id}`;
-  const siguiente = siguienteFase(lead.fase, slug);
+  const siguiente = siguienteFase(lead.fase, flujo);
   const seguimiento = estadoSeguimiento(lead.proximo_seguimiento, lead.proximo_seguimiento_hora, lead.fase, ahora);
   const detalle = [lead.tipo, lead.ciudad].filter(Boolean).join(" · ");
 
@@ -525,7 +541,7 @@ function Tarjeta({
         )}
         <MenuAcciones
           negocio={lead.negocio}
-          destinos={fasesDestino(lead.fase, slug)}
+          destinos={fasesDestino(lead.fase, flujo)}
           deshabilitado={moviendo}
           onMover={onMover}
           onDescartar={onDescartar}

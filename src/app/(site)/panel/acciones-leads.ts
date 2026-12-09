@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { accesoMarcaAccion } from "@/lib/ventas/auth";
 import { actualizarDatosLead, actualizarExtrasLead, asignarLead, eliminarLeads, getLead, getUsuaria, actualizarLeadWeb } from "@/lib/ventas/db";
-import { esFase, flujoDeMarca, type Fase } from "@/lib/ventas/dominio";
+import { claveFlujo, EMBUDO_WEB_GRATIS, esFase, flujoDeMarca, type Fase } from "@/lib/ventas/dominio";
 import { resultadoConFicha, type ResultadoAccion } from "@/lib/ventas/resultado";
 import { esAsignableEnMarca, puedeEliminarLeads, type SeccionMarca } from "@/lib/ventas/rutas";
 import {
@@ -35,6 +35,12 @@ async function accesoALead(slug: string, leadId: string, seccion: SeccionMarca =
 
 const SIN_MUESTRAS = { ok: false as const, error: "Esta marca no trabaja con muestras." };
 const FASE_AJENA = { ok: false as const, error: "Esa fase no es de esta marca." };
+
+/** «Web gratis»: Cliente (datos de facturación) y Rechazado (motivo) tienen su propio formulario. */
+const CON_FORMULARIO = { ok: false as const, error: "Para pasarlo a Cliente o a Rechazado, usa el formulario de la ficha." };
+function necesitaFormulario(fase: Fase, flujo: string): boolean {
+  return flujo === EMBUDO_WEB_GRATIS && (fase === "cliente" || fase === "rechazado");
+}
 
 function esFaseDeMarca(fase: Fase, slug: string): boolean {
   return flujoDeMarca(slug).fases.includes(fase);
@@ -150,7 +156,9 @@ export async function cambiarFaseAction(slug: string, leadId: string, _prev: Res
   if (!acceso.ok) return acceso;
   const leido = leerCambioFase(fd);
   if (!leido.ok) return leido;
-  if (!esFaseDeMarca(leido.datos.fase, acceso.marca.slug)) return FASE_AJENA;
+  const flujo = claveFlujo(acceso.marca.slug, acceso.lead);
+  if (!esFaseDeMarca(leido.datos.fase, flujo)) return FASE_AJENA;
+  if (necesitaFormulario(leido.datos.fase, flujo)) return CON_FORMULARIO;
   const res = await cambiarFaseManual({ usuaria: acceso.usuaria, leadId, cambio: leido.datos });
   if (!res.ok) return res;
   refrescar(slug);
@@ -162,7 +170,9 @@ export async function moverLeadAction(slug: string, leadId: string, fase: string
   const acceso = await accesoALead(slug, leadId, "tablero");
   if (!acceso.ok) return acceso;
   if (!esFase(fase)) return { ok: false, error: "Fase no válida." };
-  if (!esFaseDeMarca(fase, acceso.marca.slug)) return FASE_AJENA;
+  const flujo = claveFlujo(acceso.marca.slug, acceso.lead);
+  if (!esFaseDeMarca(fase, flujo)) return FASE_AJENA;
+  if (necesitaFormulario(fase, flujo)) return CON_FORMULARIO;
   // moverLead vuelve a leer el lead antes de escribir: es a propósito, no un
   // descuido, para achicar la ventana en la que dos movimientos simultáneos
   // podrían duplicarse.
