@@ -26,7 +26,10 @@ create index if not exists propuesta_enlaces_lead_idx on public.propuesta_enlace
 create table if not exists public.propuesta_comentarios (
   id uuid primary key default gen_random_uuid(),
   lead_id uuid not null references public.ventas_leads(id) on delete cascade,
-  enlace_id uuid not null references public.propuesta_enlaces(id) on delete cascade,
+  -- null: lo escribió alguien del equipo desde el panel (ver autor).
+  enlace_id uuid references public.propuesta_enlaces(id) on delete cascade,
+  -- null: el cliente, desde su enlace; si no, el nombre de quien lo escribió en el panel.
+  autor text,
   tanda uuid not null,
   numero int not null,
   x_pct real not null check (x_pct >= 0 and x_pct <= 100),

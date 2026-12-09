@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ codigo:
   const p = EnvioComentarios.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ ok: false, error: "cuerpo_no_valido" }, { status: 400 });
 
-  const g = await guardarTanda(enlace, p.data, ahora);
+  const g = await guardarTanda({ lead_id: enlace.lead_id, enlace_id: enlace.id }, p.data, ahora);
   if (!g.ok) return NextResponse.json({ ok: false, error: g.error }, { status: g.error === "limite" ? 429 : 500 });
 
   if (!g.repetida) {

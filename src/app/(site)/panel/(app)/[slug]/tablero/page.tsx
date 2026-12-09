@@ -6,7 +6,10 @@ import { TIPO_NEGOCIO_LABELS } from "@/lib/ventas/dominio";
 import { ahoraMadrid, formatoFechaHora } from "@/lib/ventas/metricas";
 import { filtrarPorOrigen, leerFiltroOrigen, opcionesOrigen } from "@/lib/ventas/filtros-origen";
 import { estadoSeguimiento, iniciales } from "@/lib/ventas/tablero";
-import { avisoLandingLista } from "@/lib/ventas/whatsapp-manual";
+import { asegurarEnlace } from "@/lib/propuesta-db";
+import { urlEnlace } from "@/lib/propuesta-enlace";
+import { MARCA_DINKBIT_SLUG } from "@/lib/ventas/dominio";
+import { avisoLandingLista, avisoRevisionCliente } from "@/lib/ventas/whatsapp-manual";
 import { FiltrosOrigen } from "../../../_componentes/FiltrosOrigen";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
 import { Tablero, type TarjetaLead } from "./Tablero";
@@ -36,6 +39,17 @@ export default async function TableroPage({
   const todos = filtrarPorOrigen(cargados, origen);
 
   // Al cliente solo van datos planos del lead: nada de la marca (lleva el secreto del webhook).
+  // «Revisión del cliente»: el botón de WhatsApp lleva el enlace para comentar la propuesta.
+  const equipo = marca.slug === MARCA_DINKBIT_SLUG && (usuaria.rol === "admin" || usuaria.rol === "comercial");
+  const enRevision = equipo ? todos.filter((l) => l.fase === "revision_cliente" && !l.excluido && !l.archivado) : [];
+  const enlaces = new Map(
+    await Promise.all(enRevision.map(async (l) => [l.id, await asegurarEnlace(l.id, new Date())] as const)),
+  );
+  const avisoDe = (l: (typeof todos)[number]) => {
+    if (l.fase !== "revision_cliente") return avisoLandingLista(marca.slug, l, usuaria);
+    const e = enlaces.get(l.id);
+    return e && typeof e === "object" ? avisoRevisionCliente(marca.slug, l, usuaria, urlEnlace(e.codigo)) : null;
+  };
   const leads: TarjetaLead[] = todos
     .filter((l) => !atrasados || estadoSeguimiento(l.proximo_seguimiento, l.proximo_seguimiento_hora ?? null, l.fase, ahora) === "atrasado")
     .filter((l) => !q || [l.negocio, l.ciudad, l.contacto, l.email, l.telefono].some((v) => v?.toLowerCase().includes(q)))
@@ -53,7 +67,7 @@ export default async function TableroPage({
         email: l.email,
         fase: l.fase,
         excluido: l.excluido,
-        whatsapp: avisoLandingLista(marca.slug, l, usuaria),
+        whatsapp: avisoDe(l),
         proximo_seguimiento: l.proximo_seguimiento,
         proximo_seguimiento_hora: l.proximo_seguimiento_hora ?? null,
         created_at: l.created_at,

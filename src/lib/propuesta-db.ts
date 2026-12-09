@@ -109,6 +109,8 @@ export async function leerPropuestaHtml(leadId: string): Promise<{ html: string;
 
 export type Comentario = {
   id: string;
+  /** null: el cliente; si no, quien lo escribió en el panel. */
+  autor: string | null;
   tanda: string;
   numero: number;
   x_pct: number;
@@ -119,28 +121,35 @@ export type Comentario = {
   resuelto_at: string | null;
 };
 
-const COLUMNAS = "id, tanda, numero, x_pct, y_px, ancho_vista, texto, creado_at, resuelto_at";
+const COLUMNAS = "id, autor, tanda, numero, x_pct, y_px, ancho_vista, texto, creado_at, resuelto_at";
 
+/**
+ * Guarda una tanda. `origen`: el enlace del cliente (con límite de tandas al día)
+ * o alguien del equipo desde el panel (`autor`, sin límite).
+ */
 export async function guardarTanda(
-  enlace: { id: string; lead_id: string },
+  origen: { lead_id: string } & ({ enlace_id: string; autor?: undefined } | { enlace_id?: undefined; autor: string }),
   envio: EnvioComentarios,
   ahora: Date,
 ): Promise<{ ok: true; comentarios: Comentario[]; repetida: boolean } | { ok: false; error: "limite" | "db" }> {
-  const repetida = await db().from("propuesta_comentarios").select(COLUMNAS).eq("lead_id", enlace.lead_id).eq("tanda", envio.tanda).order("numero");
+  const repetida = await db().from("propuesta_comentarios").select(COLUMNAS).eq("lead_id", origen.lead_id).eq("tanda", envio.tanda).order("numero");
   if (repetida.error) return { ok: false, error: "db" };
   if (repetida.data?.length) return { ok: true, comentarios: repetida.data as Comentario[], repetida: true };
 
-  const desde = new Date(ahora.getTime() - 86_400_000).toISOString();
-  const recientes = await db().from("propuesta_comentarios").select("tanda").eq("enlace_id", enlace.id).gte("creado_at", desde);
-  if (recientes.error) return { ok: false, error: "db" };
-  if (superaLimiteTandas((recientes.data ?? []) as { tanda: string }[], envio.tanda)) return { ok: false, error: "limite" };
+  if (origen.enlace_id) {
+    const desde = new Date(ahora.getTime() - 86_400_000).toISOString();
+    const recientes = await db().from("propuesta_comentarios").select("tanda").eq("enlace_id", origen.enlace_id).gte("creado_at", desde);
+    if (recientes.error) return { ok: false, error: "db" };
+    if (superaLimiteTandas((recientes.data ?? []) as { tanda: string }[], envio.tanda)) return { ok: false, error: "limite" };
+  }
 
-  const ultimo = await db().from("propuesta_comentarios").select("numero").eq("lead_id", enlace.lead_id).order("numero", { ascending: false }).limit(1);
+  const ultimo = await db().from("propuesta_comentarios").select("numero").eq("lead_id", origen.lead_id).order("numero", { ascending: false }).limit(1);
   if (ultimo.error) return { ok: false, error: "db" };
   const numeros = numerosSiguientes((ultimo.data?.[0]?.numero as number | undefined) ?? 0, envio.comentarios.length);
   const filas = envio.comentarios.map((c, i) => ({
-    lead_id: enlace.lead_id,
-    enlace_id: enlace.id,
+    lead_id: origen.lead_id,
+    enlace_id: origen.enlace_id ?? null,
+    autor: origen.autor ?? null,
     tanda: envio.tanda,
     numero: numeros[i],
     x_pct: c.x_pct,

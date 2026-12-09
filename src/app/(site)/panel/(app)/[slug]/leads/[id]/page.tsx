@@ -18,6 +18,7 @@ import { DatosLead } from "./DatosLead";
 import { OrigenLead } from "./OrigenLead";
 import { EliminarLead } from "./EliminarLead";
 import { FichaDelLead } from "./FichaDelLead";
+import { PropuestaLead } from "./PropuestaLead";
 import { RequisitosWebLead } from "./RequisitosWebLead";
 
 export default async function FichaLeadPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
@@ -79,6 +80,7 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
           {ficha !== undefined && (
             <FichaDelLead leadId={lead.id} fichaSlug={ficha && ficha !== "falta_migracion" ? ficha.slug : null} faltaMigracion={ficha === "falta_migracion"} sql={SQL_FICHAS_AUTO} />
           )}
+          {marca.slug === MARCA_DINKBIT_SLUG && (usuaria.rol === "admin" || usuaria.rol === "comercial") && <PropuestaLead slug={slug} lead={lead} usuaria={usuaria} />}
           <AccionesLead slug={slug} leadId={lead.id} fase={lead.fase} proximoSeguimiento={lead.proximo_seguimiento} proximoSeguimientoHora={lead.proximo_seguimiento_hora ?? null} />
           <section style={tarjeta}>
             <h2 style={titulo}>Historial</h2>
