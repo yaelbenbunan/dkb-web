@@ -112,6 +112,8 @@ const RANGO: Record<Fase, number> = {
   no_interesa: 1,
   ilocalizable: 1,
   interesado: 2,
+  // Ya ha visto la propuesta: cuenta como interesado.
+  revision_cliente: 2,
   muestras: 3,
   propuesta: 3,
   cliente: 4,

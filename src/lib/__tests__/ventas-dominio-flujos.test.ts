@@ -26,6 +26,18 @@ describe("flujoDeMarca", () => {
     }
   });
 
+  test("dinkbit: «Revisión del cliente» va entre «Interesado» y «Propuesta enviada»", () => {
+    const f = flujoDeMarca("dinkbit");
+    expect(f.activas).toEqual(["nuevo", "contactado", "volver_a_llamar", "landing_lista", "interesado", "revision_cliente", "propuesta"]);
+    expect(f.opcionales).toContainEqual({ fase: "revision_cliente", antesDe: "propuesta" });
+    expect(esFaseActiva("revision_cliente")).toBe(true);
+    expect(FASE_LABELS.revision_cliente).toBe("Revisión del cliente");
+  });
+
+  test("las demás marcas no tienen «Revisión del cliente»", () => {
+    expect(flujoDeMarca("hydrup").fases).not.toContain("revision_cliente");
+  });
+
   test("propuesta cuenta como fase activa y tiene etiqueta", () => {
     expect(esFaseActiva("propuesta")).toBe(true);
     expect(FASE_LABELS.propuesta).toBe("Propuesta enviada");

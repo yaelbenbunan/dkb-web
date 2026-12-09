@@ -18,6 +18,8 @@ export const FASES = [
   /** Solo dinkbit: la propuesta de web está hecha y falta pedir cita para enseñarla. */
   "landing_lista",
   "interesado",
+  /** Solo dinkbit: tras enseñarle la propuesta, el cliente la comenta desde un enlace con pines. */
+  "revision_cliente",
   "muestras",
   /** El paso avanzado de dinkbit, que vende servicios: en vez de muestras, una propuesta. */
   "propuesta",
@@ -36,6 +38,7 @@ export const FASE_LABELS: Record<Fase, string> = {
   contactado: "Contactado",
   landing_lista: "Landing lista",
   interesado: "Interesado",
+  revision_cliente: "Revisión del cliente",
   muestras: "Muestras enviadas",
   propuesta: "Propuesta enviada",
   cliente: "Cliente",
@@ -51,6 +54,7 @@ export const FASE_COLORES: Record<Fase, { bg: string; text: string }> = {
   contactado: { bg: "#dbeafe", text: "#1e40af" },
   landing_lista: { bg: "#cffafe", text: "#155e75" },
   interesado: { bg: "#fef3c7", text: "#92400e" },
+  revision_cliente: { bg: "#fce7f3", text: "#9d174d" },
   muestras: { bg: "#ede9fe", text: "#5b21b6" },
   propuesta: { bg: "#e0e7ff", text: "#3730a3" },
   cliente: { bg: "#dcfce7", text: "#166534" },
@@ -72,6 +76,7 @@ export const FASES_ACTIVAS: readonly Fase[] = [
   "volver_a_llamar",
   "landing_lista",
   "interesado",
+  "revision_cliente",
   "muestras",
   "propuesta",
 ];
@@ -125,8 +130,16 @@ export interface FlujoMarca {
  */
 export function flujoDeMarca(slug: string): FlujoMarca {
   const paso = slug === MARCA_DINKBIT_SLUG ? "propuesta" : "muestras";
-  const opcionales: { fase: Fase; antesDe: Fase }[] = slug === MARCA_DINKBIT_SLUG ? [{ fase: "landing_lista", antesDe: "interesado" }] : [];
-  const activas: Fase[] = ["nuevo", "contactado", "volver_a_llamar", ...opcionales.map((o) => o.fase), "interesado", paso];
+  const opcionales: { fase: Fase; antesDe: Fase }[] =
+    slug === MARCA_DINKBIT_SLUG
+      ? [
+          { fase: "landing_lista", antesDe: "interesado" },
+          { fase: "revision_cliente", antesDe: "propuesta" },
+        ]
+      : [];
+  // Cada opcional va justo antes de la fase del camino que le sigue.
+  const base: Fase[] = ["nuevo", "contactado", "volver_a_llamar", "interesado", paso];
+  const activas: Fase[] = base.flatMap((f) => [...opcionales.filter((o) => o.antesDe === f).map((o) => o.fase), f]);
   return {
     fases: [...activas, "cliente", ...FASES_DESCARTE],
     activas,
@@ -306,6 +319,7 @@ const RANGO_ACTIVO: Record<string, number> = {
   volver_a_llamar: 1,
   landing_lista: 1,
   interesado: 2,
+  revision_cliente: 2,
   muestras: 3,
   propuesta: 3,
 };
