@@ -13,6 +13,8 @@ import { normalizeKey } from "../leads-csv";
 
 export const FASES = [
   "nuevo",
+  /** Solo el embudo «Web gratis»: el lead ha pedido cita; se le prepara la propuesta. */
+  "cita_agendada",
   "contactado",
   "volver_a_llamar",
   /** Solo dinkbit: la propuesta de web está hecha y falta pedir cita para enseñarla. */
@@ -30,15 +32,18 @@ export const FASES = [
   /** Nunca fue un lead válido: no es nuestro público. Se archiva y sale del
    *  embudo, a diferencia de `no_interesa`, que sí entendió y dijo que no. */
   "fuera_de_perfil",
+  /** Solo el embudo «Web gratis»: descartado, con su motivo (extra.rechazo). */
+  "rechazado",
 ] as const;
 export type Fase = (typeof FASES)[number];
 
 export const FASE_LABELS: Record<Fase, string> = {
   nuevo: "Nuevo",
   contactado: "Contactado",
-  landing_lista: "Landing lista",
+  cita_agendada: "Cita agendada",
+  landing_lista: "Propuesta lista",
   interesado: "Interesado",
-  revision_cliente: "Revisión del cliente",
+  revision_cliente: "Presentación hecha",
   muestras: "Muestras enviadas",
   propuesta: "Propuesta enviada",
   cliente: "Cliente",
@@ -47,11 +52,13 @@ export const FASE_LABELS: Record<Fase, string> = {
   perdido: "Perdido",
   no_interesa: "No le interesa",
   ilocalizable: "Ilocalizable",
+  rechazado: "Rechazado",
 };
 
 export const FASE_COLORES: Record<Fase, { bg: string; text: string }> = {
   nuevo: { bg: "#e2e8f0", text: "#334155" },
   contactado: { bg: "#dbeafe", text: "#1e40af" },
+  cita_agendada: { bg: "#e0f2fe", text: "#075985" },
   landing_lista: { bg: "#cffafe", text: "#155e75" },
   interesado: { bg: "#fef3c7", text: "#92400e" },
   revision_cliente: { bg: "#fce7f3", text: "#9d174d" },
@@ -62,6 +69,7 @@ export const FASE_COLORES: Record<Fase, { bg: string; text: string }> = {
   fuera_de_perfil: { bg: "#f1f5f9", text: "#64748b" },
   perdido: { bg: "#fee2e2", text: "#991b1b" },
   no_interesa: { bg: "#fee2e2", text: "#991b1b" },
+  rechazado: { bg: "#fee2e2", text: "#991b1b" },
   ilocalizable: { bg: "#f1f5f9", text: "#64748b" },
 };
 
@@ -72,6 +80,7 @@ export const FASE_COLORES: Record<Fase, { bg: string; text: string }> = {
  */
 export const FASES_ACTIVAS: readonly Fase[] = [
   "nuevo",
+  "cita_agendada",
   "contactado",
   "volver_a_llamar",
   "landing_lista",
@@ -94,7 +103,7 @@ export function esFaseActiva(fase: string): boolean {
  * A PROPÓSITO (el lead pulsa «No me llaméis» y se registra el descarte) de uno
  * que se cierra sin más, que es un lead pagado del que nadie se entera.
  */
-export const FASES_DESCARTE: readonly Fase[] = ["perdido", "no_interesa", "ilocalizable", "fuera_de_perfil"];
+export const FASES_DESCARTE: readonly Fase[] = ["perdido", "no_interesa", "ilocalizable", "fuera_de_perfil", "rechazado"];
 
 export function esFaseDescarte(fase: string | null | undefined): boolean {
   return typeof fase === "string" && (FASES_DESCARTE as readonly string[]).includes(fase);
@@ -129,25 +138,45 @@ export interface FlujoMarca {
  * compensa una tabla.
  */
 export function flujoDeMarca(slug: string): FlujoMarca {
+  if (slug === EMBUDO_WEB_GRATIS) {
+    const activas: Fase[] = ["nuevo", "cita_agendada", "landing_lista", "revision_cliente"];
+    return { fases: [...activas, "cliente", "rechazado"], activas, camino: [...activas, "cliente"], opcionales: [], pasoAvanzado: "propuesta", conMuestras: false };
+  }
   const paso = slug === MARCA_DINKBIT_SLUG ? "propuesta" : "muestras";
-  const opcionales: { fase: Fase; antesDe: Fase }[] =
-    slug === MARCA_DINKBIT_SLUG
-      ? [
-          { fase: "landing_lista", antesDe: "interesado" },
-          { fase: "revision_cliente", antesDe: "propuesta" },
-        ]
-      : [];
+  const opcionales: { fase: Fase; antesDe: Fase }[] = [];
   // Cada opcional va justo antes de la fase del camino que le sigue.
   const base: Fase[] = ["nuevo", "contactado", "volver_a_llamar", "interesado", paso];
   const activas: Fase[] = base.flatMap((f) => [...opcionales.filter((o) => o.antesDe === f).map((o) => o.fase), f]);
   return {
-    fases: [...activas, "cliente", ...FASES_DESCARTE],
+    // «Rechazado» es solo del embudo «Web gratis».
+    fases: [...activas, "cliente", ...FASES_DESCARTE.filter((f) => f !== "rechazado")],
     activas,
     camino: ["nuevo", "contactado", "interesado", paso, "cliente"],
     opcionales,
     pasoAvanzado: paso,
     conMuestras: paso === "muestras",
   };
+}
+
+/* Embudo «Web gratis» ----------------------------------------------------- */
+
+/**
+ * Los leads de la campaña «Web gratis» (dinkbit.es/web-gratis) tienen su propio
+ * embudo y su propio tablero dentro de dinkbit. Se usa como clave de flujo en
+ * lugar del slug de la marca (ver `flujoDeMarca` y `claveFlujo`).
+ */
+export const EMBUDO_WEB_GRATIS = "dinkbit/web-gratis";
+
+/** Si el lead viene de dinkbit.es/web-gratis (no de /tu-web-gratis, la campaña de WhatsApp). */
+export function esLeadWebGratis(lead: { origen_detalle?: string | null; extra?: Record<string, unknown> | null }): boolean {
+  if (lead.origen_detalle === "web-gratis") return true;
+  const req = lead.extra?.requisitos_web;
+  return !!req && typeof req === "object" && (req as Record<string, unknown>).origen === "web-gratis";
+}
+
+/** La clave de flujo de un lead: el embudo «Web gratis» si es de dinkbit y de esa campaña; si no, el slug. */
+export function claveFlujo(slug: string, lead: { origen_detalle?: string | null; extra?: Record<string, unknown> | null }): string {
+  return slug === MARCA_DINKBIT_SLUG && esLeadWebGratis(lead) ? EMBUDO_WEB_GRATIS : slug;
 }
 
 /* Correspondencias del /panel viejo (migración y altas de la web) ---------- */
@@ -315,6 +344,7 @@ export const MARCA_DINKBIT_SLUG = "dinkbit";
 
 const RANGO_ACTIVO: Record<string, number> = {
   nuevo: 0,
+  cita_agendada: 2,
   contactado: 1,
   volver_a_llamar: 1,
   landing_lista: 1,

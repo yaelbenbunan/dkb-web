@@ -29,7 +29,7 @@ describe("columnas del tablero", () => {
     // «Fuera de perfil» se archiva: es la única que no se pinta en el tablero.
     const ARCHIVADAS: readonly string[] = ["fuera_de_perfil"];
     // «Propuesta», «Landing lista» y «Revisión del cliente» no son de Hydrup: sin columna propia (caen en «Otros»).
-    for (const fase of FASES.filter((f) => f !== "propuesta" && f !== "landing_lista" && f !== "revision_cliente")) {
+    for (const fase of FASES.filter((f) => !["propuesta", "landing_lista", "revision_cliente", "cita_agendada", "rechazado"].includes(f))) {
       const columnas = columnasTablero("hydrup").filter((c) => c.fases.includes(fase));
       expect(columnas).toHaveLength(ARCHIVADAS.includes(fase) ? 0 : 1);
     }
@@ -225,7 +225,7 @@ describe("iniciales", () => {
 describe("tablero por marca", () => {
   test("dinkbit: Propuesta enviada en lugar de Muestras", () => {
     const cols = columnasTablero("dinkbit");
-    expect(cols.map((c) => c.id)).toEqual(["nuevo", "contactado", "volver_a_llamar", "landing_lista", "interesado", "revision_cliente", "propuesta", "cliente", "descartados"]);
+    expect(cols.map((c) => c.id)).toEqual(["nuevo", "contactado", "volver_a_llamar", "interesado", "propuesta", "cliente", "descartados"]);
     expect(cols.find((c) => c.id === "propuesta")?.titulo).toBe("Propuesta enviada");
     expect(siguienteFase("interesado", "dinkbit")).toBe("propuesta");
     expect(siguienteFase("propuesta", "dinkbit")).toBe("cliente");
@@ -237,16 +237,5 @@ describe("tablero por marca", () => {
     expect(agruparEnColumnas([{ fase: "propuesta" as const }], "hydrup").otros).toHaveLength(1);
     expect(columnaDeFase("propuesta", "hydrup")).toBe("otros");
     expect(columnaDeFase("landing_lista", "hydrup")).toBe("otros");
-  });
-});
-
-describe("«Revisión del cliente» en el tablero", () => {
-  test("«→» se la salta y desde ella va a «Propuesta enviada»", () => {
-    expect(siguienteFase("interesado", "dinkbit")).toBe("propuesta");
-    expect(siguienteFase("revision_cliente", "dinkbit")).toBe("propuesta");
-  });
-  test("«Mover a…» la ofrece justo antes de «Propuesta enviada»", () => {
-    const d = fasesDestino("interesado", "dinkbit");
-    expect(d[d.indexOf("propuesta") - 1]).toBe("revision_cliente");
   });
 });

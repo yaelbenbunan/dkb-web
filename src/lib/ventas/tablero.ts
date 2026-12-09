@@ -4,7 +4,7 @@
  * Puro (sin `server-only`): lo usan la página y el componente de cliente.
  */
 
-import { FASE_LABELS, esFaseActiva, flujoDeMarca, type Fase } from "./dominio";
+import { EMBUDO_WEB_GRATIS, FASE_LABELS, esFaseActiva, esFaseDescarte, flujoDeMarca, type Fase } from "./dominio";
 import type { Ahora } from "./metricas";
 
 /** Una fase de columna («nuevo», «muestras», «propuesta»…), «descartados» u «otros». */
@@ -28,7 +28,7 @@ export function columnasTablero(slug: string): ColumnaTablero[] {
   return [
     ...flujoDeMarca(slug).activas.map((f) => ({ id: f, titulo: FASE_LABELS[f], fases: [f], destino: f })),
     { id: "cliente", titulo: "Cliente", fases: ["cliente"], destino: "cliente" },
-    { id: "descartados", titulo: "Descartados", fases: ["perdido", "no_interesa", "ilocalizable"], destino: null },
+    { id: "descartados", titulo: "Descartados", fases: flujoDeMarca(slug).fases.filter((f) => esFaseDescarte(f) && f !== "fuera_de_perfil"), destino: null },
   ];
 }
 
@@ -68,7 +68,9 @@ export function siguienteFase(fase: Fase, slug: string): Fase | null {
  */
 export function fasesDestino(actual: Fase, slug: string): Fase[] {
   const { camino, opcionales } = flujoDeMarca(slug);
-  return camino.flatMap((f) => [...opcionales.filter((o) => o.antesDe === f).map((o) => o.fase), f]).filter((f) => f !== actual);
+  // En «Web gratis», «Rechazado» también se elige aquí (lleva a la ficha a pedir el motivo).
+  const extra: Fase[] = slug === EMBUDO_WEB_GRATIS ? ["rechazado"] : [];
+  return [...camino.flatMap((f) => [...opcionales.filter((o) => o.antesDe === f).map((o) => o.fase), f]), ...extra].filter((f) => f !== actual);
 }
 
 /**
