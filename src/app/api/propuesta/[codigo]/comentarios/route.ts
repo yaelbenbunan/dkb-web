@@ -23,11 +23,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ codigo:
   const p = EnvioComentarios.safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ ok: false, error: "cuerpo_no_valido" }, { status: 400 });
 
+  // Sin propuesta guardada no hay sobre qué comentar.
+  const negocio = await negocioDeLead(enlace.lead_id);
+  if (!negocio) return NextResponse.json(NO_ACTIVO, { status: 404 });
+
   const g = await guardarTanda({ lead_id: enlace.lead_id, enlace_id: enlace.id }, p.data, ahora);
   if (!g.ok) return NextResponse.json({ ok: false, error: g.error }, { status: g.error === "limite" ? 429 : 500 });
 
   if (!g.repetida) {
-    const negocio = (await negocioDeLead(enlace.lead_id)) ?? "Un cliente";
     const e = await enviarInterno(correoComentarios(negocio, enlace.lead_id, g.comentarios), { prueba: false, clave: `comentarios-${p.data.tanda}` });
     if (!e.ok) console.error("[propuesta] aviso de comentarios no enviado:", e.error);
   }

@@ -42,6 +42,11 @@ export function enlaceVigente<T extends FilaEnlace>(filas: T[], ahora: Date): T 
   return [...filas].filter((f) => estadoEnlace(f, ahora) === "activo").sort((a, b) => b.creado_at.localeCompare(a.creado_at))[0] ?? null;
 }
 
+/** El cliente solo puede comentar mientras el lead está en «Revisión del cliente», sin archivar ni excluir. */
+export function leadAdmiteComentarios(lead: { fase: string; archivado: boolean | null; excluido: boolean | null } | null): boolean {
+  return !!lead && lead.fase === "revision_cliente" && !lead.archivado && !lead.excluido;
+}
+
 /** Si una tanda nueva supera las permitidas en 24 h (repetir una ya enviada no cuenta). */
 export function superaLimiteTandas(ultimas: { tanda: string }[], tanda: string): boolean {
   const distintas = new Set(ultimas.map((f) => f.tanda));
@@ -84,12 +89,17 @@ export async function enlaceDesdeCodigo(codigo: string, ahora: Date): Promise<{ 
   const r = await db().from("propuesta_enlaces").select("id, lead_id, caduca_at, desactivado_at").eq("id", id).maybeSingle();
   if (r.error || !r.data) return null;
   const e = r.data as { id: string; lead_id: string; caduca_at: string; desactivado_at: string | null };
-  return estadoEnlace(e, ahora) === "activo" ? { id: e.id, lead_id: e.lead_id } : null;
+  if (estadoEnlace(e, ahora) !== "activo") return null;
+  // Si el lead ya no está en «Revisión del cliente» (rechazado, cliente, archivado…), el enlace deja de valer.
+  const l = await db().from("ventas_leads").select("fase, archivado, excluido").eq("id", e.lead_id).maybeSingle();
+  if (l.error || !leadAdmiteComentarios(l.data as { fase: string; archivado: boolean | null; excluido: boolean | null } | null)) return null;
+  return { id: e.id, lead_id: e.lead_id };
 }
 
-/** Nombre del negocio del lead (solo dinkbit), para el aviso. */
+/** Nombre del negocio del lead (solo dinkbit) si tiene propuesta guardada; si no, null. */
 export async function negocioDeLead(leadId: string): Promise<string | null> {
-  return (await leerLeadAgente(leadId))?.lead.negocio ?? null;
+  const leido = await leerLeadAgente(leadId);
+  return leido && rutaPropuesta(leadId, leido.estado) ? leido.lead.negocio : null;
 }
 
 /** El HTML guardado de la propuesta del lead (solo dinkbit), o null. */

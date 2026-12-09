@@ -10,7 +10,11 @@ import { GET } from "@/app/(propuesta)/propuesta/[codigo]/contenido/route";
 const params = (codigo: string) => ({ params: Promise.resolve({ codigo }) });
 const ENLACE = { id: "e1", lead_id: "11111111-1111-4111-8111-111111111111" };
 
-beforeEach(() => Object.values(m).forEach((f) => f.mockReset()));
+beforeEach(() => {
+  Object.values(m).forEach((f) => f.mockReset());
+  // Por defecto el lead tiene propuesta guardada.
+  m.negocio.mockResolvedValue("Bar");
+});
 
 describe("GET /propuesta/<código>/contenido", () => {
   test("código que no vale: página genérica, 404 y aislada", async () => {
@@ -85,5 +89,15 @@ describe("POST /api/propuesta/<código>/comentarios", () => {
     m.negocio.mockResolvedValue("Bar");
     m.enviar.mockResolvedValue({ ok: false, error: "email_fallido" });
     expect((await POST(pedir(cuerpo), params("c"))).status).toBe(200);
+  });
+});
+
+describe("enlace válido pero sin propuesta guardada", () => {
+  test("POST: 404 y no guarda nada", async () => {
+    m.enlace.mockResolvedValue(ENLACE);
+    m.negocio.mockResolvedValue(null);
+    const r = await POST(pedir(cuerpo), params("c"));
+    expect(r.status).toBe(404);
+    expect(m.tanda).not.toHaveBeenCalled();
   });
 });
