@@ -6,13 +6,13 @@ import type { AvisoWhatsApp } from "./ventas/whatsapp-manual";
  * de la tarea programada se escapa: aquí no entra HTML de nadie.
  */
 
-type Correo = { subject: string; html: string; text: string };
+export type Correo = { subject: string; html: string; text: string };
 
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const lista = (xs: string[]) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-const boton = (url: string, texto: string, color: string) =>
+export const boton = (url: string, texto: string, color: string) =>
   `<a href="${esc(url)}" style="display:inline-block;background:${color};color:#fff;text-decoration:none;font-weight:bold;padding:13px 20px;border-radius:6px;margin:0 8px 10px 0">${esc(texto)}</a>`;
-const marco = (html: string) => `<div style="font:16px/1.55 Helvetica,Arial,sans-serif;color:#0f172a;max-width:620px">${html}</div>`;
+export const marco = (html: string) => `<div style="font:16px/1.55 Helvetica,Arial,sans-serif;color:#0f172a;max-width:620px">${html}</div>`;
 const fecha = (iso: string) => iso.split("-").reverse().join("/");
 
 export function correoPropuestaLista(i: {
