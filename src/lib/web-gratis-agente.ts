@@ -11,7 +11,7 @@ import { leerRequisitosGuardados } from "./requisitos-web";
 import type { Fase } from "./ventas/dominio";
 
 export type EstadoPropuesta =
-  | { estado: "entregada"; envio: string; entregada_at: string }
+  | { estado: "entregada"; envio: string; entregada_at: string; /** Versión nueva guardada sin avisar (ruta en el bucket). */ archivo?: string }
   | { estado: "falta_info"; envio: string; pedido_at: string; preguntas: string[]; recordado_at?: string };
 
 /** Fases en las que todavía se prepara la propuesta. Más allá, alguien ya lleva el lead. */
@@ -27,7 +27,7 @@ export function leerEstadoPropuesta(extra: Record<string, unknown> | null | unde
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const p = v as Record<string, unknown>;
   if (p.estado === "entregada" && texto(p.envio)) {
-    return { estado: "entregada", envio: texto(p.envio), entregada_at: texto(p.entregada_at) };
+    return { estado: "entregada", envio: texto(p.envio), entregada_at: texto(p.entregada_at), ...(texto(p.archivo) ? { archivo: texto(p.archivo) } : {}) };
   }
   if (p.estado === "falta_info" && texto(p.envio) && texto(p.pedido_at)) {
     return {
