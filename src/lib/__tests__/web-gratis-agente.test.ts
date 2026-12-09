@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { aPendienteDto, clasificar, leerEstadoPropuesta, sumarDiasLaborables } from "../web-gratis-agente";
+import { aPendienteDto, clasificar, FASES_TRABAJABLES, leerEstadoPropuesta, sumarDiasLaborables } from "../web-gratis-agente";
 
 const DESDE = "2026-12-02T12:00:00Z";
 const AHORA = new Date("2026-12-03T09:00:00Z");
@@ -91,5 +91,12 @@ describe("aPendienteDto", () => {
     );
     expect(dto.notasEquipo).toEqual([{ texto: "Hacen tapas y menús", fecha: "2026-12-03T08:00:00Z" }]);
     expect(dto.preguntasPrevias).toEqual(["¿Qué ofrece?"]);
+  });
+});
+
+describe("embudo «Web gratis»", () => {
+  test("la propuesta se prepara también con la cita ya agendada", () => {
+    expect(FASES_TRABAJABLES).toContain("cita_agendada");
+    expect(FASES_TRABAJABLES).not.toContain("landing_lista");
   });
 });

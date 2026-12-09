@@ -15,7 +15,7 @@ export type EstadoPropuesta =
   | { estado: "falta_info"; envio: string; pedido_at: string; preguntas: string[]; recordado_at?: string };
 
 /** Fases en las que todavía se prepara la propuesta. Más allá, alguien ya lleva el lead. */
-export const FASES_TRABAJABLES: readonly Fase[] = ["nuevo", "contactado", "volver_a_llamar"];
+export const FASES_TRABAJABLES: readonly Fase[] = ["nuevo", "cita_agendada", "contactado", "volver_a_llamar"];
 
 export type Clasificacion = "trabajar" | "esperando" | "recordar" | "fuera";
 

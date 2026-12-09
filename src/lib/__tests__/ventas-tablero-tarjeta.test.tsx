@@ -37,7 +37,7 @@ describe("Tablero: tarjeta", () => {
   });
 });
 
-describe("Tablero: botón de WhatsApp en «Landing lista»", () => {
+describe("Tablero: botón de WhatsApp en «Nuevo» («Web gratis», pasadas 24 h)", () => {
   const whatsapp = { web: "https://web.whatsapp.com/send?phone=34600112233&text=Hola", app: "https://wa.me/34600112233?text=Hola", fijo: false };
   const pintar = (cambios: Partial<TarjetaLead>) =>
     render(<Tablero slug="dinkbit" leads={[{ ...lead, ...cambios }]} ahora={{ fecha: "2026-12-01", hora: "10:00" }} filtrosLista={{ mias: false, atrasados: false, q: "" }} />);
@@ -53,7 +53,7 @@ describe("Tablero: botón de WhatsApp en «Landing lista»", () => {
   afterEach(() => vi.restoreAllMocks());
 
   test("en el ordenador abre WhatsApp Web en otra pestaña y no mueve el lead", () => {
-    pintar({ fase: "landing_lista", whatsapp });
+    pintar({ fase: "nuevo", whatsapp });
     expect(boton()).toHaveAttribute("target", "_blank");
     expect(destinoAlPulsar()).toBe(whatsapp.web);
     expect(acciones.moverLeadAction).not.toHaveBeenCalled();
@@ -61,18 +61,18 @@ describe("Tablero: botón de WhatsApp en «Landing lista»", () => {
 
   test("en el móvil abre la app", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)");
-    pintar({ fase: "landing_lista", whatsapp });
+    pintar({ fase: "nuevo", whatsapp });
     expect(destinoAlPulsar()).toBe(whatsapp.app);
   });
 
   test("avisa si es un fijo y no sale sin enlaces ni en otra fase", () => {
-    const { unmount } = pintar({ fase: "landing_lista", whatsapp: { ...whatsapp, fijo: true } });
+    const { unmount } = pintar({ fase: "nuevo", whatsapp: { ...whatsapp, fijo: true } });
     expect(screen.getByText(/Es un fijo/)).toBeInTheDocument();
     unmount();
     const otra = pintar({ fase: "interesado", whatsapp });
     expect(boton()).toBeNull();
     otra.unmount();
-    pintar({ fase: "landing_lista", whatsapp: null });
+    pintar({ fase: "nuevo", whatsapp: null });
     expect(boton()).toBeNull();
   });
 });

@@ -506,7 +506,7 @@ function Tarjeta({
       )}
 
       {/* Mientras se mueve a otra fase en pantalla, el botón ya no toca. */}
-      {lead.whatsapp && (lead.fase === "landing_lista" || lead.fase === "revision_cliente") && (
+      {lead.whatsapp && (lead.fase === "nuevo" || lead.fase === "revision_cliente") && (
         <BotonWhatsApp aviso={lead.whatsapp} negocio={lead.negocio} etiqueta={lead.fase === "revision_cliente" ? "Enviar el enlace por WhatsApp" : undefined} />
       )}
 

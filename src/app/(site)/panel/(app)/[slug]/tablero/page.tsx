@@ -9,7 +9,7 @@ import { estadoSeguimiento, iniciales } from "@/lib/ventas/tablero";
 import { asegurarEnlace } from "@/lib/propuesta-db";
 import { urlEnlace } from "@/lib/propuesta-enlace";
 import { EMBUDO_WEB_GRATIS, MARCA_DINKBIT_SLUG, esLeadWebGratis } from "@/lib/ventas/dominio";
-import { avisoLandingLista, avisoRevisionCliente } from "@/lib/ventas/whatsapp-manual";
+import { avisoPedirCita, avisoRevisionCliente } from "@/lib/ventas/whatsapp-manual";
 import { FiltrosOrigen } from "../../../_componentes/FiltrosOrigen";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
 import { Tablero, type TarjetaLead } from "./Tablero";
@@ -50,7 +50,7 @@ export default async function TableroPage({
     await Promise.all(enRevision.map(async (l) => [l.id, await asegurarEnlace(l.id, new Date())] as const)),
   );
   const avisoDe = (l: (typeof todos)[number]) => {
-    if (l.fase !== "revision_cliente") return avisoLandingLista(marca.slug, l, usuaria);
+    if (l.fase !== "revision_cliente") return webGratis ? avisoPedirCita(marca.slug, l, usuaria, new Date()) : null;
     const e = enlaces.get(l.id);
     return e && typeof e === "object" ? avisoRevisionCliente(marca.slug, l, usuaria, urlEnlace(e.codigo)) : null;
   };

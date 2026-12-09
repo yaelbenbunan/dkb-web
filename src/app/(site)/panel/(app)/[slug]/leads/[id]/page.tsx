@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { CONTACT_INFO } from "@/lib/contact-info";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
 import { buscarMarcaPorLeadOrigen, getLead, listActividadLead, listUsuarias, SQL_FICHAS_AUTO } from "@/lib/ventas/db";
-import { MARCA_DINKBIT_SLUG, ORIGEN_LABELS } from "@/lib/ventas/dominio";
+import { claveFlujo, EMBUDO_WEB_GRATIS, MARCA_DINKBIT_SLUG, ORIGEN_LABELS, esFaseDescarte } from "@/lib/ventas/dominio";
 import { describirActividad } from "@/lib/ventas/historial";
 import { formatoFechaHora, formatoSeguimiento } from "@/lib/ventas/metricas";
 import { esAsignableEnMarca, puedeEliminarLeads } from "@/lib/ventas/rutas";
-import { avisoLandingLista } from "@/lib/ventas/whatsapp-manual";
+import { avisoPedirCita } from "@/lib/ventas/whatsapp-manual";
 import { BotonWhatsApp } from "../../../../_componentes/BotonWhatsApp";
 import { FaseEtiqueta } from "../../../../_componentes/FaseEtiqueta";
 import { MarcaCabecera } from "../../../../_componentes/MarcaCabecera";
@@ -17,12 +17,13 @@ import { Asignacion } from "./Asignacion";
 import { DatosLead } from "./DatosLead";
 import { OrigenLead } from "./OrigenLead";
 import { EliminarLead } from "./EliminarLead";
+import { CierreWebGratis } from "./CierreWebGratis";
 import { FichaDelLead } from "./FichaDelLead";
 import { PropuestaLead } from "./PropuestaLead";
 import { RequisitosWebLead } from "./RequisitosWebLead";
 
-export default async function FichaLeadPage({ params }: { params: Promise<{ slug: string; id: string }> }) {
-  const { slug, id } = await params;
+export default async function FichaLeadPage({ params, searchParams }: { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ accion?: string }> }) {
+  const [{ slug, id }, sp] = await Promise.all([params, searchParams]);
   const { usuaria, marca } = await requireAccesoMarca(slug, "leads");
   const lead = await getLead(id);
   if (!lead || lead.marca_id !== marca.id) notFound();
@@ -38,7 +39,10 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
       ? await buscarMarcaPorLeadOrigen(lead.id)
       : undefined;
 
-  const whatsapp = avisoLandingLista(marca.slug, lead, usuaria);
+  // dinkbit: los leads de «Web gratis» van por su propio embudo. En «Nuevo», pasadas 24 h, botón para pedir la cita.
+  const flujo = claveFlujo(marca.slug, lead);
+  const whatsapp = flujo === EMBUDO_WEB_GRATIS ? avisoPedirCita(marca.slug, lead, usuaria, new Date()) : null;
+  const equipo = usuaria.rol === "admin" || usuaria.rol === "comercial";
 
   return (
     <div>
@@ -81,7 +85,10 @@ export default async function FichaLeadPage({ params }: { params: Promise<{ slug
             <FichaDelLead leadId={lead.id} fichaSlug={ficha && ficha !== "falta_migracion" ? ficha.slug : null} faltaMigracion={ficha === "falta_migracion"} sql={SQL_FICHAS_AUTO} />
           )}
           {marca.slug === MARCA_DINKBIT_SLUG && (usuaria.rol === "admin" || usuaria.rol === "comercial") && <PropuestaLead slug={slug} lead={lead} usuaria={usuaria} />}
-          <AccionesLead slug={slug} leadId={lead.id} fase={lead.fase} proximoSeguimiento={lead.proximo_seguimiento} proximoSeguimientoHora={lead.proximo_seguimiento_hora ?? null} />
+          {flujo === EMBUDO_WEB_GRATIS && equipo && lead.fase !== "cliente" && !esFaseDescarte(lead.fase) && (
+            <CierreWebGratis slug={slug} leadId={lead.id} negocio={lead.negocio} inicial={sp.accion === "cliente" || sp.accion === "rechazado" ? sp.accion : null} />
+          )}
+          <AccionesLead slug={slug} flujo={flujo} leadId={lead.id} fase={lead.fase} proximoSeguimiento={lead.proximo_seguimiento} proximoSeguimientoHora={lead.proximo_seguimiento_hora ?? null} />
           <section style={tarjeta}>
             <h2 style={titulo}>Historial</h2>
             <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>

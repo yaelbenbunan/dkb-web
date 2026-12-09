@@ -79,3 +79,35 @@ export function avisoRevisionCliente(slug: string, lead: LeadAviso, usuaria: { n
     fijo: tel.fijo,
   };
 }
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Botón «Pedir cita por WhatsApp» del embudo «Web gratis»: en «Nuevo», pasadas
+ * 24 h desde que llegó el lead. Mismas condiciones de marca, rol y teléfono que
+ * los demás. `web` es la que dejó en el formulario, si la dejó.
+ */
+export function avisoPedirCita(
+  slug: string,
+  lead: LeadAviso & { created_at: string; web?: string | null },
+  usuaria: { nombre: string; rol: Rol },
+  ahora: Date,
+): AvisoWhatsApp | null {
+  if (slug !== MARCA_DINKBIT_SLUG || lead.fase !== "nuevo" || lead.excluido || lead.archivado) return null;
+  if (usuaria.rol !== "admin" && usuaria.rol !== "comercial") return null;
+  const llegada = Date.parse(lead.created_at);
+  if (!Number.isFinite(llegada) || ahora.getTime() - llegada < DIA_MS) return null;
+  const tel = numeroWhatsApp(lead.telefono);
+  if (!tel) return null;
+  const cliente = nombreDePila(lead.contacto);
+  const web = (lead.web ?? "").trim();
+  const texto = encodeURIComponent(
+    `Hola${cliente ? `, ${cliente}` : ""}. Soy ${nombreDePila(usuaria.nombre)}, de dinkbit. Hemos recibido tu solicitud para la web de ${lead.negocio.trim()}${web ? ` (${web})` : ""} 🙌 ` +
+      `¿Cuándo te viene bien que hablemos para preparártela? Puedes elegir hueco aquí: ${CONTACT_INFO.calendly}`,
+  );
+  return {
+    web: `https://web.whatsapp.com/send?phone=${tel.numero}&text=${texto}`,
+    app: `https://wa.me/${tel.numero}?text=${texto}`,
+    fijo: tel.fijo,
+  };
+}

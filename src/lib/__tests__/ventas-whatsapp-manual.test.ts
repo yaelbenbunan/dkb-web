@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CONTACT_INFO } from "../contact-info";
-import { avisoLandingLista, avisoRevisionCliente, numeroWhatsApp } from "../ventas/whatsapp-manual";
+import { avisoLandingLista, avisoPedirCita, avisoRevisionCliente, numeroWhatsApp } from "../ventas/whatsapp-manual";
 
 describe("numeroWhatsApp", () => {
   test("móviles españoles, con o sin prefijo", () => {
@@ -83,5 +83,32 @@ describe("avisoRevisionCliente", () => {
   test("sin nombre, saluda sin coma", () => {
     const texto = new URL(avisoRevisionCliente("dinkbit", { ...lead, contacto: null }, paula, ENLACE)!.web).searchParams.get("text")!;
     expect(texto.startsWith("Hola. Aquí tienes")).toBe(true);
+  });
+});
+
+describe("avisoPedirCita (Nuevo, pasadas 24 h)", () => {
+  const llegada = "2026-12-08T10:00:00Z";
+  const lead = { fase: "nuevo" as const, negocio: "Café & Té", contacto: "Ana Pérez", telefono: "600112233", excluido: false, archivado: false, created_at: llegada, web: "https://cafeyte.es" };
+  const paula = { nombre: "Paula Garcia", rol: "comercial" as const };
+  const despues = new Date("2026-12-09T10:00:01Z");
+
+  test("pasadas 24 h: mensaje con nombre, quién escribe, negocio, su web y el calendario", () => {
+    const texto = new URL(avisoPedirCita("dinkbit", lead, paula, despues)!.web).searchParams.get("text")!;
+    expect(texto).toContain("Hola, Ana. Soy Paula, de dinkbit.");
+    expect(texto).toContain("Café & Té");
+    expect(texto).toContain("https://cafeyte.es");
+    expect(texto).toContain(CONTACT_INFO.calendly);
+  });
+  test("antes de 24 h, fuera de «Nuevo», sin teléfono o para una clienta: no hay botón", () => {
+    expect(avisoPedirCita("dinkbit", lead, paula, new Date("2026-12-09T09:59:59Z"))).toBeNull();
+    expect(avisoPedirCita("dinkbit", { ...lead, fase: "cita_agendada" }, paula, despues)).toBeNull();
+    expect(avisoPedirCita("dinkbit", { ...lead, telefono: null }, paula, despues)).toBeNull();
+    expect(avisoPedirCita("dinkbit", lead, { nombre: "X", rol: "cliente" as never }, despues)).toBeNull();
+    expect(avisoPedirCita("hydrup", lead, paula, despues)).toBeNull();
+  });
+  test("sin web, no la menciona", () => {
+    const texto = new URL(avisoPedirCita("dinkbit", { ...lead, web: null }, paula, despues)!.web).searchParams.get("text")!;
+    expect(texto).not.toContain("http://");
+    expect(texto).not.toContain("()");
   });
 });
