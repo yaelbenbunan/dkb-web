@@ -17,10 +17,10 @@ describe("fase «Landing lista»", () => {
 
   test("tiene columna antes de Interesado y se puede elegir en «Mover a…»", () => {
     expect(columnasTablero("dinkbit").map((c) => c.id)).toEqual([
-      "nuevo", "contactado", "volver_a_llamar", "landing_lista", "interesado", "propuesta", "cliente", "descartados",
+      "nuevo", "contactado", "volver_a_llamar", "landing_lista", "interesado", "revision_cliente", "propuesta", "cliente", "descartados",
     ]);
     expect(columnaDeFase("landing_lista", "dinkbit")).toBe("landing_lista");
-    expect(fasesDestino("nuevo", "dinkbit")).toEqual(["contactado", "landing_lista", "interesado", "propuesta", "cliente"]);
+    expect(fasesDestino("nuevo", "dinkbit")).toEqual(["contactado", "landing_lista", "interesado", "revision_cliente", "propuesta", "cliente"]);
     expect(fasesDestino("landing_lista", "dinkbit")).not.toContain("landing_lista");
   });
 
@@ -44,8 +44,8 @@ describe("fase «Landing lista»", () => {
     expect(e.alcanzaron.contactado).toBe(0);
   });
 
-  test("el SQL admite exactamente las mismas fases que el código", () => {
-    const sql = readFileSync("docs/sql/2026-12-01-fase-landing-lista.sql", "utf8");
+  test("el SQL más reciente admite exactamente las mismas fases que el código", () => {
+    const sql = readFileSync("docs/sql/2026-12-09-revision-cliente-y-comentarios.sql", "utf8");
     const lista = sql.match(/check \(fase in \(([^)]+)\)\)/)![1];
     expect([...lista.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual([...FASES].sort());
   });

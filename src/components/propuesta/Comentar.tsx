@@ -40,7 +40,7 @@ export function Comentar({
   enviar,
   guardados = [],
   textoEnviar = "Enviar a dinkbit",
-  textoGracias = (n) => `¡Gracias! Hemos recibido tus ${n} ${n === 1 ? "comentario" : "comentarios"}.`,
+  textoGracias = (n) => (n === 1 ? "¡Gracias! Hemos recibido tu comentario." : `¡Gracias! Hemos recibido tus ${n} comentarios.`),
   volver,
 }: {
   titulo: string;
@@ -156,11 +156,11 @@ export function Comentar({
             {volver.texto}
           </a>
         )}
-        <p className="min-w-0 flex-1 text-[13px] leading-snug text-slate-300 sm:text-sm">
+        <p className="min-w-0 basis-full text-[13px] leading-snug text-slate-300 sm:flex-1 sm:basis-auto sm:text-sm">
           <b className="block truncate text-[15px] text-white sm:inline sm:text-base">{titulo}</b>
           <span className="sm:ml-2">{comentando ? "Toca la página donde quieras un cambio." : "Pulsa «Comentar» y toca donde quieras un cambio."}</span>
         </p>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex w-full shrink-0 gap-2 sm:w-auto">
           <button
             type="button"
             onClick={() => {
@@ -168,7 +168,7 @@ export function Comentar({
               setEstado(null);
             }}
             aria-pressed={comentando}
-            className={`min-h-10 rounded-full px-4 text-sm font-bold ${comentando ? "bg-white text-[#0f172a]" : "border border-white/40 text-white"}`}
+            className={`min-h-10 flex-1 rounded-full px-4 text-sm font-bold sm:flex-none ${comentando ? "bg-white text-[#0f172a]" : "border border-white/40 text-white"}`}
           >
             {comentando ? "Dejar de comentar" : "Comentar"}
           </button>
@@ -176,7 +176,7 @@ export function Comentar({
             type="button"
             onClick={alEnviar}
             disabled={!listos.length || estado?.tipo === "enviando"}
-            className="min-h-10 rounded-full bg-[#057cf6] px-4 text-sm font-bold text-white disabled:opacity-40"
+            className="min-h-10 flex-1 rounded-full bg-[#057cf6] px-4 text-sm font-bold text-white disabled:opacity-40 sm:flex-none"
           >
             {estado?.tipo === "enviando" ? "Enviando…" : `${textoEnviar} (${listos.length})`}
           </button>

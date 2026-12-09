@@ -16,7 +16,7 @@ export function BotonWhatsApp({ aviso, negocio, etiqueta = "Pedir cita por Whats
         target="_blank"
         rel="noopener noreferrer"
         draggable={false}
-        aria-label={`${etiqueta}: ${negocio} (se abre en otra pestaña)`}
+        aria-label={`${etiqueta} a ${negocio} (se abre en otra pestaña)`}
         onClick={(e) => {
           if (esMovil()) e.currentTarget.href = aviso.app;
         }}
