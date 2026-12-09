@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { POLITICA_SEGURA } from "@/lib/propuesta-capa";
 import { z } from "zod";
 import { crearTarea, mezclarExtraLead } from "@/lib/ventas/db";
 import { esFaseDescarte } from "@/lib/ventas/dominio";
@@ -26,8 +27,7 @@ const MAX_CAPTURA = 600_000;
  * Las políticas se suman: otra meta del documento no puede relajarla. Los
  * scripts siguen permitidos porque las animaciones los necesitan.
  */
-export const POLITICA_SEGURA =
-  "default-src 'none'; img-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; base-uri 'none'";
+export { POLITICA_SEGURA };
 
 const DOCTYPE = /^\s*<!doctype html\s*>/i;
 
