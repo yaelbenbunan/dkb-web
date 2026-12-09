@@ -87,6 +87,11 @@ export async function enlaceDesdeCodigo(codigo: string, ahora: Date): Promise<{ 
   return estadoEnlace(e, ahora) === "activo" ? { id: e.id, lead_id: e.lead_id } : null;
 }
 
+/** Nombre del negocio del lead (solo dinkbit), para el aviso. */
+export async function negocioDeLead(leadId: string): Promise<string | null> {
+  return (await leerLeadAgente(leadId))?.lead.negocio ?? null;
+}
+
 /** El HTML guardado de la propuesta del lead (solo dinkbit), o null. */
 export async function leerPropuestaHtml(leadId: string): Promise<{ html: string; negocio: string } | null> {
   const leido = await leerLeadAgente(leadId);

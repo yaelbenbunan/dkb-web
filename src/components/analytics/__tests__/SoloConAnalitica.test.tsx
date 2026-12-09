@@ -17,6 +17,11 @@ describe("sin analítica en /alta", () => {
     expect(esRutaSinAnalitica(null)).toBe(false);
   });
 
+  test("tampoco en /propuesta/<código> (el código privado va en la URL)", () => {
+    expect(esRutaSinAnalitica("/propuesta/AbC_123")).toBe(true);
+    expect(esRutaSinAnalitica("/propuestas-otra")).toBe(false);
+  });
+
   test("tampoco en /tu-web-gratis (formulario corto de WhatsApp)", () => {
     expect(esRutaSinAnalitica("/tu-web-gratis")).toBe(true);
     expect(esRutaSinAnalitica("/tu-web-gratis-otra")).toBe(false);
