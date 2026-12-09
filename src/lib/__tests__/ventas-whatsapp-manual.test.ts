@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CONTACT_INFO } from "../contact-info";
-import { avisoLandingLista, numeroWhatsApp } from "../ventas/whatsapp-manual";
+import { avisoLandingLista, avisoRevisionCliente, numeroWhatsApp } from "../ventas/whatsapp-manual";
 
 describe("numeroWhatsApp", () => {
   test("móviles españoles, con o sin prefijo", () => {
@@ -59,5 +59,29 @@ describe("avisoLandingLista", () => {
     expect(avisoLandingLista("dinkbit", { ...lead, telefono: null }, paula)).toBeNull();
     expect(avisoLandingLista("dinkbit", { ...lead, excluido: true }, paula)).toBeNull();
     expect(avisoLandingLista("dinkbit", { ...lead, archivado: true }, paula)).toBeNull();
+  });
+});
+
+describe("avisoRevisionCliente", () => {
+  const lead = { fase: "revision_cliente" as const, negocio: "Café & Té", contacto: "Ana Pérez", telefono: "600112233", excluido: false, archivado: false };
+  const paula = { nombre: "Paula Garcia", rol: "comercial" as const };
+  const ENLACE = "https://www.dinkbit.es/propuesta/AbC_123";
+
+  test("mensaje con el nombre de pila y el enlace", () => {
+    const texto = new URL(avisoRevisionCliente("dinkbit", lead, paula, ENLACE)!.web).searchParams.get("text")!;
+    expect(texto).toBe(`Hola, Ana. Aquí tienes tu propuesta para que nos digas qué cambiarías: toca «Comentar» y pulsa donde quieras un cambio. ${ENLACE}`);
+  });
+
+  test("solo en «Revisión del cliente», en dinkbit, con teléfono y para el equipo", () => {
+    expect(avisoRevisionCliente("dinkbit", { ...lead, fase: "landing_lista" }, paula, ENLACE)).toBeNull();
+    expect(avisoRevisionCliente("hydrup", lead, paula, ENLACE)).toBeNull();
+    expect(avisoRevisionCliente("dinkbit", { ...lead, telefono: null }, paula, ENLACE)).toBeNull();
+    expect(avisoRevisionCliente("dinkbit", lead, { nombre: "X", rol: "cliente" as never }, ENLACE)).toBeNull();
+    expect(avisoRevisionCliente("dinkbit", { ...lead, archivado: true }, paula, ENLACE)).toBeNull();
+  });
+
+  test("sin nombre, saluda sin coma", () => {
+    const texto = new URL(avisoRevisionCliente("dinkbit", { ...lead, contacto: null }, paula, ENLACE)!.web).searchParams.get("text")!;
+    expect(texto.startsWith("Hola. Aquí tienes")).toBe(true);
   });
 });

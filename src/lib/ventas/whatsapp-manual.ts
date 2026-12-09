@@ -58,3 +58,24 @@ export function avisoLandingLista(slug: string, lead: LeadAviso, usuaria: { nomb
     fijo: tel.fijo,
   };
 }
+
+/**
+ * Botón «Enviar por WhatsApp» de los leads en «Revisión del cliente»: le manda
+ * el enlace para que comente su propuesta con pines. Mismas condiciones que
+ * `avisoLandingLista`.
+ */
+export function avisoRevisionCliente(slug: string, lead: LeadAviso, usuaria: { nombre: string; rol: Rol }, enlace: string): AvisoWhatsApp | null {
+  if (slug !== MARCA_DINKBIT_SLUG || lead.fase !== "revision_cliente" || lead.excluido || lead.archivado) return null;
+  if (usuaria.rol !== "admin" && usuaria.rol !== "comercial") return null;
+  const tel = numeroWhatsApp(lead.telefono);
+  if (!tel) return null;
+  const cliente = nombreDePila(lead.contacto);
+  const texto = encodeURIComponent(
+    `Hola${cliente ? `, ${cliente}` : ""}. Aquí tienes tu propuesta para que nos digas qué cambiarías: toca «Comentar» y pulsa donde quieras un cambio. ${enlace}`,
+  );
+  return {
+    web: `https://web.whatsapp.com/send?phone=${tel.numero}&text=${texto}`,
+    app: `https://wa.me/${tel.numero}?text=${texto}`,
+    fijo: tel.fijo,
+  };
+}
