@@ -48,7 +48,11 @@ export default async function FichaLeadPage({ params, searchParams }: { params: 
     <div>
       <MarcaCabecera marca={marca} activa="leads" rol={usuaria.rol} />
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <Link href={`/panel/${slug}/leads`} style={{ fontSize: 13, color: "#64748b", textDecoration: "none" }}>← Leads</Link>
+        {flujo === EMBUDO_WEB_GRATIS ? (
+          <Link href={`/panel/${slug}/tablero?embudo=web-gratis`} style={{ fontSize: 13, color: "#64748b", textDecoration: "none" }}>← Web gratis</Link>
+        ) : (
+          <Link href={`/panel/${slug}/leads`} style={{ fontSize: 13, color: "#64748b", textDecoration: "none" }}>← Leads</Link>
+        )}
         <h2 style={{ margin: 0, fontSize: 22 }}>{lead.negocio}</h2>
         <FaseEtiqueta fase={lead.fase} />
         {lead.archivado && <span style={{ fontSize: 12, fontWeight: 700, color: "#64748b" }}>ARCHIVADO</span>}

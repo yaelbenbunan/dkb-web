@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { puedeEliminarLeads } from "@/lib/ventas/rutas";
 import { requireAccesoMarca } from "@/lib/ventas/auth";
 import { listLeads, listUltimasNotas, listUsuarias } from "@/lib/ventas/db";
@@ -12,6 +13,7 @@ import { EMBUDO_WEB_GRATIS, MARCA_DINKBIT_SLUG, esLeadWebGratis } from "@/lib/ve
 import { avisoPedirCita, avisoRevisionCliente } from "@/lib/ventas/whatsapp-manual";
 import { FiltrosOrigen } from "../../../_componentes/FiltrosOrigen";
 import { MarcaCabecera } from "../../../_componentes/MarcaCabecera";
+import { RecordarTablero } from "./RecordarTablero";
 import { Tablero, type TarjetaLead } from "./Tablero";
 
 export default async function TableroPage({
@@ -38,7 +40,9 @@ export default async function TableroPage({
   const opciones = opcionesOrigen(cargados);
   // dinkbit tiene dos tableros: el general y «Web gratis» (?embudo=web-gratis). Cada lead sale solo en el suyo.
   const conEmbudo = marca.slug === MARCA_DINKBIT_SLUG;
-  const webGratis = conEmbudo && sp.embudo === "web-gratis";
+  // Sin ?embudo, la última pestaña que usó (al volver desde una ficha o desde el menú).
+  const recordado = (await cookies()).get("panel_tablero")?.value;
+  const webGratis = conEmbudo && (sp.embudo ? sp.embudo === "web-gratis" : recordado === "web-gratis");
   const flujo = webGratis ? EMBUDO_WEB_GRATIS : slug;
   const todos = filtrarPorOrigen(cargados, origen).filter((l) => !conEmbudo || esLeadWebGratis(l) === webGratis);
 
@@ -105,7 +109,8 @@ export default async function TableroPage({
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {conEmbudo && (
           <div role="tablist" aria-label="Tablero" style={{ display: "flex", gap: 6 }}>
-            <Link href={`/panel/${slug}/tablero`} role="tab" aria-selected={!webGratis} style={{ ...chip(!webGratis), fontWeight: 700, fontSize: 14 }}>General</Link>
+            <RecordarTablero valor={webGratis ? "web-gratis" : "general"} />
+            <Link href={`/panel/${slug}/tablero?embudo=general`} role="tab" aria-selected={!webGratis} style={{ ...chip(!webGratis), fontWeight: 700, fontSize: 14 }}>General</Link>
             <Link href={`/panel/${slug}/tablero?embudo=web-gratis`} role="tab" aria-selected={webGratis} style={{ ...chip(webGratis), fontWeight: 700, fontSize: 14 }}>Web gratis</Link>
           </div>
         )}
