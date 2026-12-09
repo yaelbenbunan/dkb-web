@@ -29,6 +29,7 @@ vi.mock("resend", () => ({ Resend: class { emails = { send: m.enviar }; } }));
 import { GET } from "@/app/api/web-gratis/agente/pendientes/route";
 import { POST as ENTREGAR } from "@/app/api/web-gratis/agente/entregar/route";
 import { POST as FALTA } from "@/app/api/web-gratis/agente/falta-info/route";
+import { POST as VERSION } from "@/app/api/web-gratis/agente/version/route";
 
 const CLAVE = "clave-del-agente-larga-y-aleatoria";
 const LEAD = "3f2b8c1e-7a4d-4e6b-9c21-5d8e0a1b2c3d";
@@ -274,5 +275,42 @@ describe("falta-info", () => {
     vi.useRealTimers();
     expect(m.enviar.mock.calls[0][0].subject).toMatch(/^Recordatorio: /);
     expect(m.mezclarExtraLead.mock.calls[0][1].propuesta_web).toEqual(expect.objectContaining({ recordado_at: expect.any(String), pedido_at: pedido.pedido_at }));
+  });
+});
+
+describe("version (guardar una versión nueva sin avisar)", () => {
+  const entregada = (c: Record<string, unknown> = {}) =>
+    lead({ fase: "landing_lista", extra: { ...lead().extra, propuesta_web: { estado: "entregada", envio: ENVIO, entregada_at: ENVIO } }, ...c });
+  const cuerpo = { leadId: LEAD, html: "<!doctype html><html><body>v2</body></html>" };
+
+  test("guarda con sufijo -v, apunta el archivo y no avisa ni mueve nada", async () => {
+    m.getLead.mockResolvedValue(entregada());
+    m.guardarPropuesta.mockResolvedValue({ ok: true, ruta: `propuestas-web-gratis/${LEAD}/v.html` });
+    const r = await VERSION(req("version", cuerpo));
+    expect(r.status).toBe(200);
+    const [id, nombre, html] = m.guardarPropuesta.mock.calls[0];
+    expect(id).toBe(LEAD);
+    expect(nombre).toMatch(new RegExp(`^${ENVIO.replace(/[.]/g, "\\.")}-v\\d+$`));
+    expect(html).toContain('http-equiv="Content-Security-Policy"');
+    expect(m.mezclarExtraLead).toHaveBeenCalled();
+    expect(m.enviar).not.toHaveBeenCalled();
+    expect(m.moverALandingLista).not.toHaveBeenCalled();
+    expect(m.crearTarea).not.toHaveBeenCalled();
+  });
+  test("sin propuesta entregada antes: 409", async () => {
+    m.getLead.mockResolvedValue(lead({ fase: "landing_lista" }));
+    expect((await VERSION(req("version", cuerpo))).status).toBe(409);
+    expect(m.guardarPropuesta).not.toHaveBeenCalled();
+  });
+  test("lead descartado o cliente: 409", async () => {
+    for (const fase of ["perdido", "cliente"]) {
+      m.getLead.mockResolvedValue(entregada({ fase }));
+      expect((await VERSION(req("version", cuerpo))).status).toBe(409);
+    }
+  });
+  test("HTML con enlace externo: 400; sin clave: 401", async () => {
+    m.getLead.mockResolvedValue(entregada());
+    expect((await VERSION(req("version", { ...cuerpo, html: '<!doctype html><a href="https://x.com">x</a>' }))).status).toBe(400);
+    expect((await VERSION(req("version", cuerpo, null))).status).toBe(401);
   });
 });
