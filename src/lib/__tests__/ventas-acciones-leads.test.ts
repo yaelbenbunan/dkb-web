@@ -224,9 +224,9 @@ describe("embudo «Web gratis»", () => {
 
   test("Cliente y Rechazado solo desde su formulario", async () => {
     m.getLead.mockResolvedValue(LEAD_WG);
-    for (const fase of ["cliente", "rechazado"]) {
-      expect(await moverLeadAction("dinkbit", "l1", fase)).toEqual({ ok: false, error: "Para pasarlo a Cliente o a Rechazado, usa el formulario de la ficha." });
-      expect(await cambiarFaseAction("dinkbit", "l1", null, fd({ fase }))).toEqual({ ok: false, error: "Para pasarlo a Cliente o a Rechazado, usa el formulario de la ficha." });
+    for (const fase of ["propuesta", "cliente", "rechazado"]) {
+      expect(await moverLeadAction("dinkbit", "l1", fase)).toEqual({ ok: false, error: "Para pasarlo a Presupuesto enviado, Cliente o Rechazado, usa el formulario de la ficha." });
+      expect(await cambiarFaseAction("dinkbit", "l1", null, fd({ fase }))).toEqual({ ok: false, error: "Para pasarlo a Presupuesto enviado, Cliente o Rechazado, usa el formulario de la ficha." });
     }
     expect(m.moverLead).not.toHaveBeenCalled();
     expect(m.cambiarFaseManual).not.toHaveBeenCalled();

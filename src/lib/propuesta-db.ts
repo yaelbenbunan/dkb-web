@@ -1,5 +1,5 @@
 import "server-only";
-import { codigoEnlace, DIAS_ENLACE, estadoEnlace, idDeCodigo } from "./propuesta-enlace";
+import { codigoEnlace, codigoVer, DIAS_ENLACE, estadoEnlace, idDeCodigo, leadDeCodigoVer } from "./propuesta-enlace";
 import { LIMITES, type EnvioComentarios } from "./propuesta-comentarios";
 import { getSupabaseAdmin } from "./supabase-admin";
 import { BUCKET_FICHAS } from "./ventas/archivos-ficha";
@@ -45,6 +45,11 @@ export function enlaceVigente<T extends FilaEnlace>(filas: T[], ahora: Date): T 
 /** El cliente solo puede comentar mientras el lead está en «Revisión del cliente», sin archivar ni excluir. */
 export function leadAdmiteComentarios(lead: { fase: string; archivado: boolean | null; excluido: boolean | null } | null): boolean {
   return !!lead && lead.fase === "revision_cliente" && !lead.archivado && !lead.excluido;
+}
+
+/** El enlace para ver la web (sin comentarios) vale en «Presupuesto enviado» y en «Cliente», sin archivar ni excluir. */
+export function leadAdmiteVer(lead: { fase: string; archivado: boolean | null; excluido: boolean | null } | null): boolean {
+  return !!lead && (lead.fase === "propuesta" || lead.fase === "cliente") && !lead.archivado && !lead.excluido;
 }
 
 /** Si una tanda nueva supera las permitidas en 24 h (repetir una ya enviada no cuenta). */
@@ -94,6 +99,23 @@ export async function enlaceDesdeCodigo(codigo: string, ahora: Date): Promise<{ 
   const l = await db().from("ventas_leads").select("fase, archivado, excluido").eq("id", e.lead_id).maybeSingle();
   if (l.error || !leadAdmiteComentarios(l.data as { fase: string; archivado: boolean | null; excluido: boolean | null } | null)) return null;
   return { id: e.id, lead_id: e.lead_id };
+}
+
+/* Enlace para ver la web, sin comentarios -------------------------------- */
+
+/** El código del enlace para ver la web, o "sin_secreto" si falta configurarlo. */
+export function codigoVerDeLead(leadId: string): string | "sin_secreto" {
+  const s = secreto();
+  return s.length >= 32 ? codigoVer(leadId, s) : "sin_secreto";
+}
+
+/** El lead del código si es auténtico y el lead está en una fase en la que vale; si no, null. */
+export async function leadDesdeCodigoVer(codigo: string): Promise<string | null> {
+  const id = leadDeCodigoVer(codigo, secreto());
+  if (!id) return null;
+  const l = await db().from("ventas_leads").select("fase, archivado, excluido").eq("id", id).maybeSingle();
+  if (l.error || !leadAdmiteVer(l.data as { fase: string; archivado: boolean | null; excluido: boolean | null } | null)) return null;
+  return id;
 }
 
 /** Nombre del negocio del lead (solo dinkbit) si tiene propuesta guardada; si no, null. */

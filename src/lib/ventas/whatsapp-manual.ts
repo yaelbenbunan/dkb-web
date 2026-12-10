@@ -5,6 +5,7 @@
  */
 
 import { CONTACT_INFO } from "../contact-info";
+import { importe } from "../web-gratis-presupuesto";
 import { MARCA_DINKBIT_SLUG, type Fase, type Rol } from "./dominio";
 
 /**
@@ -104,6 +105,38 @@ export function avisoPedirCita(
   const texto = encodeURIComponent(
     `Hola${cliente ? `, ${cliente}` : ""}. Soy ${nombreDePila(usuaria.nombre)}, de dinkbit. Hemos recibido tu solicitud para la web de ${lead.negocio.trim()}${web ? ` (${web})` : ""} 🙌 ` +
       `¿Cuándo te viene bien que hablemos para preparártela? Puedes elegir hueco aquí: ${CONTACT_INFO.calendly}`,
+  );
+  return {
+    web: `https://web.whatsapp.com/send?phone=${tel.numero}&text=${texto}`,
+    app: `https://wa.me/${tel.numero}?text=${texto}`,
+    fijo: tel.fijo,
+  };
+}
+
+const FECHA_CORTA = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/**
+ * Botón «Enviar el presupuesto por WhatsApp» de «Presupuesto enviado» (embudo
+ * «Web gratis»): el enlace para ver la web, sin comentarios, y el resumen del
+ * presupuesto. El PDF lo adjunta a mano quien lo envía. Mismas condiciones que
+ * `avisoLandingLista`.
+ */
+export function avisoPresupuesto(
+  slug: string,
+  lead: LeadAviso,
+  usuaria: { nombre: string; rol: Rol },
+  enlace: string,
+  p: { precio: number; confirmar_antes: string },
+): AvisoWhatsApp | null {
+  if (slug !== MARCA_DINKBIT_SLUG || lead.fase !== "propuesta" || lead.excluido || lead.archivado) return null;
+  if (usuaria.rol !== "admin" && usuaria.rol !== "comercial") return null;
+  const tel = numeroWhatsApp(lead.telefono);
+  if (!tel) return null;
+  const cliente = nombreDePila(lead.contacto);
+  const fecha = FECHA_CORTA.format(new Date(`${p.confirmar_antes}T12:00:00Z`));
+  const texto = encodeURIComponent(
+    `Hola${cliente ? `, ${cliente}` : ""}. Aquí tienes tu web para que la veas con calma: ${enlace}\n\n` +
+      `Te adjunto el presupuesto: ${importe(p.precio)} + IVA, con el hosting del primer año incluido si confirmas antes del ${fecha}. Cualquier duda, me dices.`,
   );
   return {
     web: `https://web.whatsapp.com/send?phone=${tel.numero}&text=${texto}`,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { CONTACT_INFO } from "../contact-info";
-import { avisoLandingLista, avisoPedirCita, avisoRevisionCliente, numeroWhatsApp } from "../ventas/whatsapp-manual";
+import { avisoLandingLista, avisoPedirCita, avisoPresupuesto, avisoRevisionCliente, numeroWhatsApp } from "../ventas/whatsapp-manual";
 
 describe("numeroWhatsApp", () => {
   test("móviles españoles, con o sin prefijo", () => {
@@ -110,5 +110,28 @@ describe("avisoPedirCita (Nuevo, pasadas 24 h)", () => {
     const texto = new URL(avisoPedirCita("dinkbit", { ...lead, web: null }, paula, despues)!.web).searchParams.get("text")!;
     expect(texto).not.toContain("http://");
     expect(texto).not.toContain("()");
+  });
+});
+
+describe("avisoPresupuesto (Presupuesto enviado)", () => {
+  const lead = { fase: "propuesta" as const, negocio: "Café & Té", contacto: "Ana Pérez", telefono: "600112233", excluido: false, archivado: false };
+  const paula = { nombre: "Paula Garcia", rol: "comercial" as const };
+  const ENLACE = "https://www.dinkbit.es/propuesta/ver/AbC_123";
+  const P = { precio: 290, confirmar_antes: "2026-12-17" };
+
+  test("mensaje con el enlace, el precio y la fecha para confirmar", () => {
+    const texto = new URL(avisoPresupuesto("dinkbit", lead, paula, ENLACE, P)!.web).searchParams.get("text")!;
+    expect(texto).toBe(
+      `Hola, Ana. Aquí tienes tu web para que la veas con calma: ${ENLACE}\n\n` +
+        "Te adjunto el presupuesto: 290 € + IVA, con el hosting del primer año incluido si confirmas antes del 17 de diciembre. Cualquier duda, me dices.",
+    );
+  });
+
+  test("solo en «Presupuesto enviado», en dinkbit, con teléfono y para el equipo", () => {
+    expect(avisoPresupuesto("dinkbit", { ...lead, fase: "revision_cliente" }, paula, ENLACE, P)).toBeNull();
+    expect(avisoPresupuesto("hydrup", lead, paula, ENLACE, P)).toBeNull();
+    expect(avisoPresupuesto("dinkbit", { ...lead, telefono: null }, paula, ENLACE, P)).toBeNull();
+    expect(avisoPresupuesto("dinkbit", lead, { nombre: "X", rol: "cliente" as never }, ENLACE, P)).toBeNull();
+    expect(avisoPresupuesto("dinkbit", { ...lead, archivado: true }, paula, ENLACE, P)).toBeNull();
   });
 });

@@ -7,14 +7,17 @@ const m = vi.hoisted(() => ({
   cambiarFaseManual: vi.fn(),
   revalidatePath: vi.fn(),
   enviar: vi.fn(),
+  desactivarEnlaces: vi.fn(),
+  rutaPropuesta: vi.fn(),
 }));
 vi.mock("@/lib/ventas/auth", () => ({ accesoMarcaAccion: m.accesoMarcaAccion }));
 vi.mock("@/lib/ventas/db", () => ({ getLead: m.getLead, mezclarExtraLead: m.mezclarExtraLead }));
 vi.mock("@/lib/ventas/servicios", () => ({ cambiarFaseManual: m.cambiarFaseManual }));
 vi.mock("next/cache", () => ({ revalidatePath: m.revalidatePath }));
+vi.mock("@/lib/propuesta-db", () => ({ desactivarEnlaces: m.desactivarEnlaces, rutaPropuesta: m.rutaPropuesta }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: m.enviar }; } }));
 
-import { pasarAClienteAction, rechazarAction } from "@/app/(site)/panel/(app)/[slug]/leads/[id]/acciones-cierre";
+import { generarPresupuestoAction, pasarAClienteAction, rechazarAction } from "@/app/(site)/panel/(app)/[slug]/leads/[id]/acciones-cierre";
 
 const PAULA = { id: "u1", nombre: "Paula Garcia", rol: "comercial", activa: true };
 const DINKBIT = { id: "m2", slug: "dinkbit" };
@@ -35,6 +38,8 @@ beforeEach(() => {
   m.mezclarExtraLead.mockResolvedValue({ ok: true });
   m.cambiarFaseManual.mockResolvedValue({ ok: true });
   m.enviar.mockResolvedValue({ data: { id: "e1" }, error: null });
+  m.desactivarEnlaces.mockResolvedValue(true);
+  m.rutaPropuesta.mockReturnValue("propuestas-web-gratis/x/a.html");
 });
 
 describe("rechazar", () => {
@@ -79,5 +84,46 @@ describe("pasar a Cliente", () => {
     const r = await pasarAClienteAction("dinkbit", LEAD.id, null, fd(FACT));
     expect(r).toEqual(expect.objectContaining({ ok: true }));
     expect(r.ok && r.mensaje).toContain("no ha salido");
+  });
+});
+
+describe("generar el presupuesto", () => {
+  const PRES = { concepto: "Diseño y desarrollo de web one page", precio: "290", confirmar_antes: "2026-12-17", hosting_anual: "120", notas: "" };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+    m.getLead.mockResolvedValue({ ...LEAD, codigo_cliente: "DKB-0042" });
+  });
+
+  test("desde «Presentación hecha»: guarda, pasa a «Presupuesto enviado» y apaga el enlace de comentarios", async () => {
+    const r = await generarPresupuestoAction("dinkbit", LEAD.id, null, fd(PRES));
+    expect(r.ok).toBe(true);
+    expect(m.mezclarExtraLead).toHaveBeenCalledWith(LEAD.id, {
+      presupuesto_web: expect.objectContaining({ precio: 290, hosting_anual: 120, confirmar_antes: "2026-12-17", numero: "P-20261210-DKB-0042", fecha: "2026-12-10", por: "Paula Garcia" }),
+    });
+    expect(m.cambiarFaseManual).toHaveBeenCalledWith({ usuaria: PAULA, leadId: LEAD.id, cambio: { fase: "propuesta", nota: "Presupuesto: Diseño y desarrollo de web one page · 290 € + IVA" } });
+    expect(m.desactivarEnlaces).toHaveBeenCalledWith(LEAD.id);
+  });
+
+  test("ya en «Presupuesto enviado»: se corrige sin cambiar de fase", async () => {
+    m.getLead.mockResolvedValue({ ...LEAD, fase: "propuesta", codigo_cliente: "DKB-0042" });
+    expect((await generarPresupuestoAction("dinkbit", LEAD.id, null, fd({ ...PRES, precio: "350" }))).ok).toBe(true);
+    expect(m.mezclarExtraLead).toHaveBeenCalledWith(LEAD.id, { presupuesto_web: expect.objectContaining({ precio: 350 }) });
+    expect(m.cambiarFaseManual).not.toHaveBeenCalled();
+  });
+
+  test("sin propuesta guardada no hay enlace que mandar: no hace nada", async () => {
+    m.rutaPropuesta.mockReturnValue(null);
+    expect((await generarPresupuestoAction("dinkbit", LEAD.id, null, fd(PRES))).ok).toBe(false);
+    expect(m.mezclarExtraLead).not.toHaveBeenCalled();
+  });
+
+  test("en otra fase o con datos incompletos, no hace nada", async () => {
+    m.getLead.mockResolvedValue({ ...LEAD, fase: "landing_lista" });
+    expect((await generarPresupuestoAction("dinkbit", LEAD.id, null, fd(PRES))).ok).toBe(false);
+    m.getLead.mockResolvedValue(LEAD);
+    expect((await generarPresupuestoAction("dinkbit", LEAD.id, null, fd({ ...PRES, hosting_anual: "" }))).ok).toBe(false);
+    expect(m.mezclarExtraLead).not.toHaveBeenCalled();
+    expect(m.cambiarFaseManual).not.toHaveBeenCalled();
   });
 });

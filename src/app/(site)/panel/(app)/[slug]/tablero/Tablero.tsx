@@ -15,7 +15,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import { EMBUDO_WEB_GRATIS, FASE_COLORES, FASE_LABELS, type Fase } from "@/lib/ventas/dominio";
+import { conFormulario, EMBUDO_WEB_GRATIS, etiquetaFase, FASE_COLORES, FASE_LABELS, type Fase } from "@/lib/ventas/dominio";
 import { formatoSeguimiento, type Ahora } from "@/lib/ventas/metricas";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 import {
@@ -136,9 +136,9 @@ export function Tablero({
 
   function mover(lead: TarjetaLead, fase: Fase) {
     if (lead.fase === fase || enMarcha.has(lead.id)) return;
-    // «Web gratis»: Cliente pide los datos de facturación y Rechazado el motivo, en la ficha.
-    if (flujo === EMBUDO_WEB_GRATIS && (fase === "cliente" || fase === "rechazado")) {
-      router.push(`/panel/${slug}/leads/${lead.id}?accion=${fase}#cambiar-fase`);
+    // «Web gratis»: el presupuesto, los datos de facturación y el motivo del rechazo se rellenan en la ficha.
+    if (conFormulario(fase, flujo)) {
+      router.push(fase === "propuesta" ? `/panel/${slug}/leads/${lead.id}#presupuesto` : `/panel/${slug}/leads/${lead.id}?accion=${fase}#cambiar-fase`);
       return;
     }
     setAviso(null);
@@ -151,7 +151,7 @@ export function Tablero({
       } catch {
         res = { ok: false, error: "No se pudo mover. Revisa la conexión y vuelve a intentarlo." };
       }
-      setAviso(res.ok ? { ok: true, mensaje: [`«${lead.negocio}» → ${FASE_LABELS[fase]}`, res.mensaje].filter(Boolean).join(". "), enlace: res.enlace } : { ok: false, error: `«${lead.negocio}» no se ha movido: ${res.error}` });
+      setAviso(res.ok ? { ok: true, mensaje: [`«${lead.negocio}» → ${etiquetaFase(fase, flujo)}`, res.mensaje].filter(Boolean).join(". "), enlace: res.enlace } : { ok: false, error: `«${lead.negocio}» no se ha movido: ${res.error}` });
       setEnMarcha((s) => {
         if (!s.has(lead.id)) return s;
         const n = new Set(s);
@@ -376,7 +376,7 @@ function Tarjeta({
       ref={onRegistrarRef}
       tabIndex={0}
       draggable={!moviendo}
-      aria-label={`${lead.negocio}, ${FASE_LABELS[lead.fase]}${moviendo ? ", moviendo…" : ""}. Intro abre la ficha${siguiente ? `; flecha derecha pasa a ${FASE_LABELS[siguiente]}` : ""}.`}
+      aria-label={`${lead.negocio}, ${etiquetaFase(lead.fase, flujo)}${moviendo ? ", moviendo…" : ""}. Intro abre la ficha${siguiente ? `; flecha derecha pasa a ${etiquetaFase(siguiente, flujo)}` : ""}.`}
       aria-busy={moviendo}
       onDragStart={(e) => {
         if (moviendo) {
@@ -523,8 +523,8 @@ function Tarjeta({
             type="button"
             onClick={() => onMover(siguiente)}
             disabled={moviendo}
-            aria-label={`Pasar ${lead.negocio} a ${FASE_LABELS[siguiente]}`}
-            title={`Pasar a ${FASE_LABELS[siguiente]}`}
+            aria-label={`Pasar ${lead.negocio} a ${etiquetaFase(siguiente, flujo)}`}
+            title={`Pasar a ${etiquetaFase(siguiente, flujo)}`}
             style={{
               ...botonTarjeta,
               background: FASE_COLORES[siguiente].bg,
@@ -542,6 +542,7 @@ function Tarjeta({
         <MenuAcciones
           negocio={lead.negocio}
           destinos={fasesDestino(lead.fase, flujo)}
+          flujo={flujo}
           deshabilitado={moviendo}
           onMover={onMover}
           onDescartar={onDescartar}
@@ -556,6 +557,7 @@ function Tarjeta({
 function MenuAcciones({
   negocio,
   destinos,
+  flujo,
   deshabilitado,
   onMover,
   onDescartar,
@@ -564,6 +566,7 @@ function MenuAcciones({
 }: {
   negocio: string;
   destinos: Fase[];
+  flujo: string;
   deshabilitado: boolean;
   onMover: (fase: Fase) => void;
   onDescartar: () => void;
@@ -691,7 +694,7 @@ function MenuAcciones({
           }}
           style={itemMenu}
         >
-          {FASE_LABELS[fase]}
+          {etiquetaFase(fase, flujo)}
         </button>
       ))}
       <button

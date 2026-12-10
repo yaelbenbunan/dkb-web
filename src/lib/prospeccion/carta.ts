@@ -11,7 +11,7 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import { CONTACT_INFO } from "../contact-info";
 
-const EMPRESA = {
+export const EMPRESA = {
   nombre: "Dinkbit Marketing S.L.",
   nif: "B88317391",
   domicilio: "C/ Fuerteventura 4, Planta 3, Oficina 2",
@@ -77,7 +77,7 @@ export function paraWinAnsi(texto: string): string {
     .join("");
 }
 
-function partir(texto: string, fuente: PDFFont, tam: number, ancho: number): string[] {
+export function partir(texto: string, fuente: PDFFont, tam: number, ancho: number): string[] {
   const lineas: string[] = [];
   let actual = "";
   for (const palabra of texto.split(/\s+/).filter(Boolean)) {

@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { cambiarFaseAction, muestrasEnviadasAction, notaAction, registrarLlamadaAction } from "../../../../acciones-leads";
-import { EMBUDO_WEB_GRATIS, FASE_LABELS, RESULTADOS_LLAMADA, flujoDeMarca, RESULTADO_LABELS, type Fase } from "@/lib/ventas/dominio";
+import { conFormulario, etiquetaFase, RESULTADOS_LLAMADA, flujoDeMarca, RESULTADO_LABELS, type Fase } from "@/lib/ventas/dominio";
 import type { ResultadoAccion } from "@/lib/ventas/resultado";
 import { Mensaje } from "../../../../_componentes/Mensaje";
 import { botonPrimario, botonSecundario, campo, etiqueta, tarjeta } from "../../../../_componentes/estilos";
@@ -65,8 +65,8 @@ export function AccionesLead({
 
   // Las marcas que no envían muestras (dinkbit) no ven nada de muestras.
   const flujo = flujoDeMarca(claveDeFlujo);
-  // En «Web gratis», Cliente y Rechazado tienen su propio formulario («Cerrar el lead»).
-  const fasesElegibles = claveDeFlujo === EMBUDO_WEB_GRATIS ? flujo.fases.filter((f) => f !== "cliente" && f !== "rechazado") : flujo.fases;
+  // En «Web gratis», Presupuesto enviado, Cliente y Rechazado tienen su propio formulario.
+  const fasesElegibles = flujo.fases.filter((f) => !conFormulario(f, claveDeFlujo));
   const base = flujo.conMuestras ? PESTANAS : PESTANAS.filter((p) => p.clave !== "muestras");
   const pestanas = base;
   const resultados = flujo.conMuestras ? RESULTADOS_LLAMADA : RESULTADOS_LLAMADA.filter((r) => r !== "pide_muestras");
@@ -137,7 +137,7 @@ export function AccionesLead({
             Nueva fase
             <select name="fase" defaultValue={fase} style={campo}>
               {fasesElegibles.map((f) => (
-                <option key={f} value={f}>{FASE_LABELS[f]}</option>
+                <option key={f} value={f}>{etiquetaFase(f, claveDeFlujo)}</option>
               ))}
             </select>
           </label>

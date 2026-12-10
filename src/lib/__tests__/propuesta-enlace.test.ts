@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { codigoEnlace, DIAS_ENLACE, estadoEnlace, idDeCodigo, urlEnlace } from "../propuesta-enlace";
+import { codigoEnlace, codigoVer, DIAS_ENLACE, estadoEnlace, idDeCodigo, leadDeCodigoVer, urlEnlace, urlVer } from "../propuesta-enlace";
 
 const SECRETO = "s".repeat(40);
 const ID = "3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c";
@@ -41,5 +41,25 @@ describe("estado del enlace", () => {
     expect(estadoEnlace({ caduca_at: "2026-12-20T00:00:00Z", desactivado_at: null }, ahora)).toBe("activo");
     expect(estadoEnlace({ caduca_at: "2026-12-01T00:00:00Z", desactivado_at: null }, ahora)).toBe("caducado");
     expect(estadoEnlace({ caduca_at: "2026-12-20T00:00:00Z", desactivado_at: "2026-12-08T00:00:00Z" }, ahora)).toBe("desactivado");
+  });
+});
+
+describe("código del enlace para ver la web (sin comentarios)", () => {
+  test("ida y vuelta devuelve el id del lead", () => {
+    const c = codigoVer(ID, SECRETO);
+    expect(c).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(leadDeCodigoVer(c, SECRETO)).toBe(ID);
+    expect(urlVer(c)).toBe(`https://www.dinkbit.es/propuesta/ver/${c}`);
+  });
+
+  test("no se cruza con el de comentarios", () => {
+    expect(leadDeCodigoVer(codigoEnlace(ID, SECRETO), SECRETO)).toBeNull();
+    expect(idDeCodigo(codigoVer(ID, SECRETO), SECRETO)).toBeNull();
+  });
+
+  test("con otro secreto o roto, null", () => {
+    expect(leadDeCodigoVer(codigoVer(ID, SECRETO), "o".repeat(40))).toBeNull();
+    expect(leadDeCodigoVer("x".repeat(43), SECRETO)).toBeNull();
+    expect(leadDeCodigoVer("", SECRETO)).toBeNull();
   });
 });

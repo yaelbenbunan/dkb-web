@@ -4,7 +4,7 @@
  * Puro (sin `server-only`): lo usan la página y el componente de cliente.
  */
 
-import { EMBUDO_WEB_GRATIS, FASE_LABELS, esFaseActiva, esFaseDescarte, flujoDeMarca, type Fase } from "./dominio";
+import { EMBUDO_WEB_GRATIS, esFaseActiva, esFaseDescarte, etiquetaFase, flujoDeMarca, type Fase } from "./dominio";
 import type { Ahora } from "./metricas";
 
 /** Una fase de columna («nuevo», «muestras», «propuesta»…), «descartados» u «otros». */
@@ -26,7 +26,7 @@ export interface ColumnaTablero {
  */
 export function columnasTablero(slug: string): ColumnaTablero[] {
   return [
-    ...flujoDeMarca(slug).activas.map((f) => ({ id: f, titulo: FASE_LABELS[f], fases: [f], destino: f })),
+    ...flujoDeMarca(slug).activas.map((f) => ({ id: f, titulo: etiquetaFase(f, slug), fases: [f], destino: f })),
     { id: "cliente", titulo: "Cliente", fases: ["cliente"], destino: "cliente" },
     { id: "descartados", titulo: "Descartados", fases: flujoDeMarca(slug).fases.filter((f) => esFaseDescarte(f) && f !== "fuera_de_perfil"), destino: null },
   ];

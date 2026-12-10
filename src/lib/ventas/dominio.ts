@@ -139,7 +139,7 @@ export interface FlujoMarca {
  */
 export function flujoDeMarca(slug: string): FlujoMarca {
   if (slug === EMBUDO_WEB_GRATIS) {
-    const activas: Fase[] = ["nuevo", "cita_agendada", "landing_lista", "revision_cliente"];
+    const activas: Fase[] = ["nuevo", "cita_agendada", "landing_lista", "revision_cliente", "propuesta"];
     return { fases: [...activas, "cliente", "rechazado"], activas, camino: [...activas, "cliente"], opcionales: [], pasoAvanzado: "propuesta", conMuestras: false };
   }
   const paso = slug === MARCA_DINKBIT_SLUG ? "propuesta" : "muestras";
@@ -166,6 +166,22 @@ export function flujoDeMarca(slug: string): FlujoMarca {
  * lugar del slug de la marca (ver `flujoDeMarca` y `claveFlujo`).
  */
 export const EMBUDO_WEB_GRATIS = "dinkbit/web-gratis";
+
+/** En «Web gratis», «propuesta» es el presupuesto que se manda tras la presentación. */
+const ETIQUETAS_WEB_GRATIS: Partial<Record<Fase, string>> = { propuesta: "Presupuesto enviado" };
+
+/**
+ * En «Web gratis», Presupuesto enviado (los datos del presupuesto), Cliente (la
+ * facturación) y Rechazado (el motivo) solo se eligen desde su formulario de la ficha.
+ */
+export function conFormulario(fase: Fase, flujo: string): boolean {
+  return flujo === EMBUDO_WEB_GRATIS && (fase === "propuesta" || fase === "cliente" || fase === "rechazado");
+}
+
+/** Nombre de la fase en el flujo del lead (`claveFlujo`). */
+export function etiquetaFase(fase: Fase, flujo?: string | null): string {
+  return (flujo === EMBUDO_WEB_GRATIS ? ETIQUETAS_WEB_GRATIS[fase] : undefined) ?? FASE_LABELS[fase];
+}
 
 /** Si el lead viene de dinkbit.es/web-gratis (no de /tu-web-gratis, la campaña de WhatsApp). */
 export function esLeadWebGratis(lead: { origen_detalle?: string | null; extra?: Record<string, unknown> | null }): boolean {

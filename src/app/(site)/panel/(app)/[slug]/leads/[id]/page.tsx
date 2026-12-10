@@ -8,6 +8,7 @@ import { describirActividad } from "@/lib/ventas/historial";
 import { formatoFechaHora, formatoSeguimiento } from "@/lib/ventas/metricas";
 import { esAsignableEnMarca, puedeEliminarLeads } from "@/lib/ventas/rutas";
 import { avisoPedirCita } from "@/lib/ventas/whatsapp-manual";
+import { leerPresupuestoGuardado } from "@/lib/web-gratis-presupuesto";
 import { BotonWhatsApp } from "../../../../_componentes/BotonWhatsApp";
 import { FaseEtiqueta } from "../../../../_componentes/FaseEtiqueta";
 import { MarcaCabecera } from "../../../../_componentes/MarcaCabecera";
@@ -19,6 +20,7 @@ import { OrigenLead } from "./OrigenLead";
 import { EliminarLead } from "./EliminarLead";
 import { CierreWebGratis } from "./CierreWebGratis";
 import { FichaDelLead } from "./FichaDelLead";
+import { PresupuestoLead } from "./PresupuestoLead";
 import { PropuestaLead } from "./PropuestaLead";
 import { RequisitosWebLead } from "./RequisitosWebLead";
 
@@ -54,7 +56,7 @@ export default async function FichaLeadPage({ params, searchParams }: { params: 
           <Link href={`/panel/${slug}/leads`} style={{ fontSize: 13, color: "#64748b", textDecoration: "none" }}>← Leads</Link>
         )}
         <h2 style={{ margin: 0, fontSize: 22 }}>{lead.negocio}</h2>
-        <FaseEtiqueta fase={lead.fase} />
+        <FaseEtiqueta fase={lead.fase} flujo={flujo} />
         {lead.archivado && <span style={{ fontSize: 12, fontWeight: 700, color: "#64748b" }}>ARCHIVADO</span>}
         {lead.excluido && <span style={{ fontSize: 12, fontWeight: 700, color: "#b91c1c" }}>EXCLUIDO · ya era cliente de la marca</span>}
       </div>
@@ -89,8 +91,9 @@ export default async function FichaLeadPage({ params, searchParams }: { params: 
             <FichaDelLead leadId={lead.id} fichaSlug={ficha && ficha !== "falta_migracion" ? ficha.slug : null} faltaMigracion={ficha === "falta_migracion"} sql={SQL_FICHAS_AUTO} />
           )}
           {marca.slug === MARCA_DINKBIT_SLUG && (usuaria.rol === "admin" || usuaria.rol === "comercial") && <PropuestaLead slug={slug} lead={lead} usuaria={usuaria} />}
+          {flujo === EMBUDO_WEB_GRATIS && equipo && <PresupuestoLead slug={slug} lead={lead} usuaria={usuaria} />}
           {flujo === EMBUDO_WEB_GRATIS && equipo && lead.fase !== "cliente" && !esFaseDescarte(lead.fase) && (
-            <CierreWebGratis slug={slug} leadId={lead.id} negocio={lead.negocio} inicial={sp.accion === "cliente" || sp.accion === "rechazado" ? sp.accion : null} />
+            <CierreWebGratis slug={slug} leadId={lead.id} negocio={lead.negocio} presupuesto={leerPresupuestoGuardado(lead.extra)} inicial={sp.accion === "cliente" || sp.accion === "rechazado" ? sp.accion : null} />
           )}
           <AccionesLead slug={slug} flujo={flujo} leadId={lead.id} fase={lead.fase} proximoSeguimiento={lead.proximo_seguimiento} proximoSeguimientoHora={lead.proximo_seguimiento_hora ?? null} />
           <section style={tarjeta}>

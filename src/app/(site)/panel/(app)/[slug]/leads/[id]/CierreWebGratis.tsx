@@ -13,7 +13,20 @@ type Abierto = "cliente" | "rechazado" | null;
  * Cierre de un lead del embudo «Web gratis»: pasar a Cliente (con los datos de
  * facturación, que van por email a Alicia y Yael) o Rechazar (con el motivo).
  */
-export function CierreWebGratis({ slug, leadId, negocio, inicial }: { slug: string; leadId: string; negocio: string; inicial: Abierto }) {
+export function CierreWebGratis({
+  slug,
+  leadId,
+  negocio,
+  presupuesto,
+  inicial,
+}: {
+  slug: string;
+  leadId: string;
+  negocio: string;
+  /** Si ya hay presupuesto, el concepto y el precio salen rellenos. */
+  presupuesto: { concepto: string; precio: number } | null;
+  inicial: Abierto;
+}) {
   const [abierto, setAbierto] = useState<Abierto>(inicial);
   const [rCliente, aCliente, pCliente] = useActionState<ResultadoAccion | null, FormData>(pasarAClienteAction.bind(null, slug, leadId), null);
   const [rRechazo, aRechazo, pRechazo] = useActionState<ResultadoAccion | null, FormData>(rechazarAction.bind(null, slug, leadId), null);
@@ -41,9 +54,9 @@ export function CierreWebGratis({ slug, leadId, negocio, inicial }: { slug: stri
             <label style={etiqueta}>Email de facturación<input name="email" type="email" required autoComplete="off" style={campo} /></label>
           </div>
           <label style={etiqueta}>Dirección fiscal<input name="direccion" required autoComplete="off" placeholder="Calle, número, código postal y ciudad" style={campo} /></label>
-          <label style={etiqueta}>Concepto<input name="concepto" required placeholder="Por ejemplo: diseño y desarrollo de la web" style={campo} /></label>
+          <label style={etiqueta}>Concepto<input name="concepto" required defaultValue={presupuesto?.concepto} placeholder="Por ejemplo: diseño y desarrollo de la web" style={campo} /></label>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
-            <label style={etiqueta}>Precio sin IVA (€)<input name="precio" required inputMode="decimal" placeholder="1.200" style={campo} /></label>
+            <label style={etiqueta}>Precio sin IVA (€)<input name="precio" required inputMode="decimal" defaultValue={presupuesto ? presupuesto.precio.toLocaleString("es-ES", { maximumFractionDigits: 2 }) : undefined} placeholder="1.200" style={campo} /></label>
             <label style={etiqueta}>
               Pago
               <select name="pago" required defaultValue="" style={campo}>

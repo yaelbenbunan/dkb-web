@@ -52,7 +52,7 @@ export type Facturacion = {
 };
 
 /** «1.200,50», «1200.5» o «1200» → 1200.5. */
-function leerPrecio(s: string): number | null {
+export function leerPrecio(s: string): number | null {
   const limpio = s.replace(/[€\s]/g, "");
   if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(limpio)) return null;
   const n = Number(limpio.includes(",") ? limpio.replace(/\./g, "").replace(",", ".") : limpio);

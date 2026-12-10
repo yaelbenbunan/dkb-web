@@ -4,7 +4,7 @@ const desde = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("../supabase-admin", () => ({ getSupabaseAdmin: () => ({ from: desde }) }));
 
-import { enlaceVigente, enlaceDesdeCodigo, leadAdmiteComentarios, numerosSiguientes, rutaPropuesta, superaLimiteTandas } from "../propuesta-db";
+import { enlaceVigente, enlaceDesdeCodigo, leadAdmiteComentarios, leadAdmiteVer, numerosSiguientes, rutaPropuesta, superaLimiteTandas } from "../propuesta-db";
 
 const LEAD = "3f2b8c1e-7a4d-4e6b-9c21-5d8e0a1b2c3d";
 const ahora = new Date("2026-12-09T12:00:00Z");
@@ -69,5 +69,18 @@ describe("leadAdmiteComentarios", () => {
     expect(leadAdmiteComentarios({ fase: "revision_cliente", archivado: true, excluido: false })).toBe(false);
     expect(leadAdmiteComentarios({ fase: "revision_cliente", archivado: false, excluido: true })).toBe(false);
     expect(leadAdmiteComentarios(null)).toBe(false);
+  });
+});
+
+describe("leadAdmiteVer (enlace sin comentarios)", () => {
+  test("solo en «Presupuesto enviado» y «Cliente», sin archivar ni excluir", () => {
+    const l = { fase: "propuesta", archivado: false, excluido: false };
+    expect(leadAdmiteVer(l)).toBe(true);
+    expect(leadAdmiteVer({ ...l, fase: "cliente" })).toBe(true);
+    expect(leadAdmiteVer({ ...l, fase: "revision_cliente" })).toBe(false);
+    expect(leadAdmiteVer({ ...l, fase: "rechazado" })).toBe(false);
+    expect(leadAdmiteVer({ ...l, archivado: true })).toBe(false);
+    expect(leadAdmiteVer({ ...l, excluido: true })).toBe(false);
+    expect(leadAdmiteVer(null)).toBe(false);
   });
 });
