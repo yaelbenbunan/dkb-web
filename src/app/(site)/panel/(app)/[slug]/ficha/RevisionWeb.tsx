@@ -2,18 +2,18 @@ import { dispositivo } from "@/lib/propuesta-comentarios";
 import { listarComentariosExternos, type ComentarioExterno } from "@/lib/propuesta-db";
 import { enlaceAPagina, nombrePagina, type WebExterna } from "@/lib/revision-externa";
 import { formatoFechaHora } from "@/lib/ventas/metricas";
-import { tarjeta, titulo } from "../../../../_componentes/estilos";
-import { MarcarHecho } from "./PropuestaLeadCliente";
+import { tarjeta, titulo } from "../../../_componentes/estilos";
+import { MarcarHechoWeb } from "./MarcarHechoWeb";
 
 const enlaceBoton = { display: "inline-block", background: "#0f172a", color: "#fff", borderRadius: 8, padding: "8px 14px", fontSize: 13, fontWeight: 700, textDecoration: "none" } as const;
 const pequeno = { color: "#057cf6", fontSize: 12, fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" } as const;
 
 /**
- * Comentarios con pines que deja el cliente en su propia web (no una propuesta
- * de «Web gratis»): el enlace de revisión y lo que ha enviado, por tandas.
+ * En la ficha del cliente: los comentarios con pines que deja en su web
+ * (src/lib/revision-externa.ts), el enlace de revisión y lo que ha enviado.
  */
-export async function RevisionExternaLead({ slug, leadId, web }: { slug: string; leadId: string; web: WebExterna }) {
-  const comentarios = await listarComentariosExternos(leadId);
+export async function RevisionWeb({ marcaSlug, leadId, web }: { marcaSlug: string; leadId: string | null; web: WebExterna }) {
+  const comentarios = leadId ? await listarComentariosExternos(leadId) : [];
 
   const tandas = new Map<string, ComentarioExterno[]>();
   if (Array.isArray(comentarios)) for (const c of [...comentarios].sort((a, b) => b.creado_at.localeCompare(a.creado_at) || a.numero - b.numero)) tandas.set(c.tanda, [...(tandas.get(c.tanda) ?? []), c]);
@@ -27,7 +27,9 @@ export async function RevisionExternaLead({ slug, leadId, web }: { slug: string;
       </a>
       <p style={{ margin: 0, fontSize: 13, color: "#64748b", wordBreak: "break-all" }}>Enlace del cliente: {web.enlace}</p>
 
-      {comentarios === "falta_migracion" ? (
+      {!leadId ? (
+        <p style={{ margin: 0, fontSize: 13, color: "#92400e" }}>Une esta ficha a su lead de dinkbit para que se guarden los comentarios del cliente.</p>
+      ) : comentarios === "falta_migracion" ? (
         <p style={{ margin: 0, fontSize: 13, color: "#92400e" }}>Falta ejecutar el SQL de las webs externas (docs/sql/2026-12-11-comentarios-webs-externas.sql).</p>
       ) : tandas.size > 0 ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -47,7 +49,7 @@ export async function RevisionExternaLead({ slug, leadId, web }: { slug: string;
                         </a>
                       </span>
                     </span>
-                    <MarcarHecho slug={slug} leadId={leadId} id={c.id} hecho={!!c.resuelto_at} />
+                    <MarcarHechoWeb marcaSlug={marcaSlug} id={c.id} hecho={!!c.resuelto_at} />
                   </li>
                 ))}
               </ol>

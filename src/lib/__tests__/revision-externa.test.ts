@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { correoRevisionExterna } from "../revision-externa-correo";
-import { enlaceAPagina, EnvioExterno, esRutaInterna, nombrePagina, webDeAutorizacion, webDeLead, websExternas } from "../revision-externa";
+import { enlaceAPagina, EnvioExterno, esRutaInterna, nombrePagina, webDeAutorizacion, webDeMarca, websExternas } from "../revision-externa";
 
-const web = { id: "nubosoft", negocio: "Nubosoft", lead: "11111111-2222-3333-4444-555555555555", secreto: "s".repeat(32), enlace: "https://nubosoft-web.vercel.app/revision/abc" };
+const web = { marca: "nubosoft", negocio: "Nubosoft", secreto: "s".repeat(32), enlace: "https://nubosoft-web.vercel.app/revision/abc" };
 const json = JSON.stringify([web]);
 
 describe("websExternas", () => {
@@ -17,15 +17,15 @@ describe("websExternas", () => {
 
 describe("webDeAutorizacion", () => {
   const webs = websExternas(json);
-  it("acepta el secreto correcto", () => expect(webDeAutorizacion(webs, `Bearer ${web.secreto}`)?.id).toBe("nubosoft"));
+  it("acepta el secreto correcto", () => expect(webDeAutorizacion(webs, `Bearer ${web.secreto}`)?.marca).toBe("nubosoft"));
   it("rechaza otro secreto, sin Bearer o sin cabecera", () => {
     expect(webDeAutorizacion(webs, "Bearer otro")).toBeNull();
     expect(webDeAutorizacion(webs, web.secreto)).toBeNull();
     expect(webDeAutorizacion(webs, null)).toBeNull();
   });
-  it("encuentra la web de un lead", () => {
-    expect(webDeLead(webs, web.lead)?.id).toBe("nubosoft");
-    expect(webDeLead(webs, "otro")).toBeNull();
+  it("encuentra la web de una ficha", () => {
+    expect(webDeMarca(webs, "nubosoft")?.negocio).toBe("Nubosoft");
+    expect(webDeMarca(webs, "otra")).toBeNull();
   });
 });
 
@@ -64,7 +64,7 @@ describe("correoRevisionExterna", () => {
     expect(m.subject).toBe("Nubosoft ha dejado 1 comentario en su web");
     expect(m.html).not.toContain("<script>");
     expect(m.html).toContain("móvil");
-    expect(m.html).toContain(`leads/${web.lead}`);
+    expect(m.html).toContain("panel/nubosoft/ficha");
     expect(m.html).toContain("pagina=%2Fblog");
   });
 });

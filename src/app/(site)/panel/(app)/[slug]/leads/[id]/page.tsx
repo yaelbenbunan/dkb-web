@@ -21,10 +21,8 @@ import { EliminarLead } from "./EliminarLead";
 import { CierreWebGratis } from "./CierreWebGratis";
 import { FichaDelLead } from "./FichaDelLead";
 import { PresupuestoLead } from "./PresupuestoLead";
-import { webDeLead, websExternas } from "@/lib/revision-externa";
 import { PropuestaLead } from "./PropuestaLead";
 import { RequisitosWebLead } from "./RequisitosWebLead";
-import { RevisionExternaLead } from "./RevisionExternaLead";
 
 export default async function FichaLeadPage({ params, searchParams }: { params: Promise<{ slug: string; id: string }>; searchParams: Promise<{ accion?: string }> }) {
   const [{ slug, id }, sp] = await Promise.all([params, searchParams]);
@@ -47,8 +45,6 @@ export default async function FichaLeadPage({ params, searchParams }: { params: 
   const flujo = claveFlujo(marca.slug, lead);
   const whatsapp = flujo === EMBUDO_WEB_GRATIS ? avisoPedirCita(marca.slug, lead, usuaria, new Date()) : null;
   const equipo = usuaria.rol === "admin" || usuaria.rol === "comercial";
-  // Web propia del cliente con enlace de revisión (src/lib/revision-externa.ts).
-  const webExterna = marca.slug === MARCA_DINKBIT_SLUG ? webDeLead(websExternas(process.env.REVISIONES_EXTERNAS), lead.id) : null;
 
   return (
     <div>
@@ -95,7 +91,6 @@ export default async function FichaLeadPage({ params, searchParams }: { params: 
             <FichaDelLead leadId={lead.id} fichaSlug={ficha && ficha !== "falta_migracion" ? ficha.slug : null} faltaMigracion={ficha === "falta_migracion"} sql={SQL_FICHAS_AUTO} />
           )}
           {marca.slug === MARCA_DINKBIT_SLUG && (usuaria.rol === "admin" || usuaria.rol === "comercial") && <PropuestaLead slug={slug} lead={lead} usuaria={usuaria} />}
-          {equipo && webExterna && <RevisionExternaLead slug={slug} leadId={lead.id} web={webExterna} />}
           {flujo === EMBUDO_WEB_GRATIS && equipo && <PresupuestoLead slug={slug} lead={lead} usuaria={usuaria} />}
           {flujo === EMBUDO_WEB_GRATIS && equipo && lead.fase !== "cliente" && !esFaseDescarte(lead.fase) && (
             <CierreWebGratis slug={slug} leadId={lead.id} negocio={lead.negocio} presupuesto={leerPresupuestoGuardado(lead.extra)} inicial={sp.accion === "cliente" || sp.accion === "rechazado" ? sp.accion : null} />

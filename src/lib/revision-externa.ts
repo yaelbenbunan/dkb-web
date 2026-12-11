@@ -1,10 +1,14 @@
 /**
  * Webs de clientes (no propuestas de «Web gratis») que mandan aquí los
  * comentarios con pines de su enlace de revisión, para verlos en la ficha del
- * lead. Cada web se configura en la variable REVISIONES_EXTERNAS (JSON):
+ * cliente (/panel/<marca>/ficha). Cada web se configura en la variable
+ * REVISIONES_EXTERNAS (JSON):
  *
- *   [{ "id": "nubosoft", "negocio": "Nubosoft", "lead": "<uuid del lead>",
+ *   [{ "marca": "nubosoft", "negocio": "Nubosoft",
  *      "secreto": "<compartido con esa web>", "enlace": "https://…/revision/<código>" }]
+ *
+ * Los comentarios se guardan con el lead de dinkbit al que está unida la ficha
+ * (`ventas_marcas.lead_origen_id`): sin esa unión no se pueden guardar.
  *
  * La web llama a POST /api/revision-externa con `Authorization: Bearer <secreto>`.
  * Puro.
@@ -14,12 +18,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { LIMITES } from "./propuesta-comentarios";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const Web = z.object({
-  id: z.string().regex(/^[a-z0-9-]{2,40}$/),
+  marca: z.string().regex(/^[a-z0-9-]{2,60}$/),
   negocio: z.string().min(1).max(80),
-  lead: z.string().regex(UUID),
   secreto: z.string().min(24),
   enlace: z.url().refine((u) => u.startsWith("https://")),
 });
@@ -48,7 +49,7 @@ export function webDeAutorizacion(webs: WebExterna[], autorizacion: string | nul
   return encontrada;
 }
 
-export const webDeLead = (webs: WebExterna[], leadId: string) => webs.find((w) => w.lead === leadId) ?? null;
+export const webDeMarca = (webs: WebExterna[], marcaSlug: string) => webs.find((w) => w.marca === marcaSlug) ?? null;
 
 /** Solo rutas de la propia web: «/algo», nunca «//otro-sitio». */
 export const esRutaInterna = (p: string) => p.length <= 200 && /^\/(?!\/)[\w\-/]*$/.test(p);

@@ -12,6 +12,8 @@ import { botonSecundario, tarjeta, titulo } from "../../../_componentes/estilos"
 import { DelLead } from "./DelLead";
 import { Presupuesto } from "./Presupuesto";
 import { NotasFicha } from "./NotasFicha";
+import { RevisionWeb } from "./RevisionWeb";
+import { webDeMarca, websExternas } from "@/lib/revision-externa";
 import { CrearAlta, ServiciosForm, UnirAlLead, VincularAlta } from "./FormularioFicha";
 import { CopiarEnlace } from "../../altas/CopiarEnlace";
 import { enlaceAlta } from "@/lib/altas/token";
@@ -75,12 +77,15 @@ export default async function FichaPage({ params }: { params: Promise<{ slug: st
   const editarAlta = `/panel/${marca.slug}/ficha/editar`;
   const conMigracion = Array.isArray(marca.servicios);
   const servicios = conMigracion ? (marca.servicios as string[]) : [];
+  // Revisión de su web con pines (solo el equipo). Ver src/lib/revision-externa.ts.
+  const web = usuaria.rol === "admin" || usuaria.rol === "comercial" ? webDeMarca(websExternas(process.env.REVISIONES_EXTERNAS), marca.slug) : null;
 
   return (
     <div>
       <MarcaCabecera marca={marca} activa="ficha" rol={usuaria.rol} />
       <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
         {presupuesto && <Presupuesto slug={marca.slug} {...presupuesto} />}
+        {web && <RevisionWeb marcaSlug={marca.slug} leadId={marca.lead_origen_id ?? null} web={web} />}
         {leadOrigen && <DelLead lead={leadOrigen} llevadoPor={llevadoPor} actividades={actividades} nombres={nombres} conversacionId={delLead?.[2]?.id ?? null} />}
 
         <section style={{ ...tarjeta, display: "flex", flexDirection: "column", gap: 12 }}>

@@ -6,7 +6,6 @@
 import { dispositivo } from "./propuesta-comentarios";
 import { enlaceAPagina, nombrePagina, type WebExterna } from "./revision-externa";
 import { boton, esc, marco, type Correo } from "./web-gratis-agente-emails";
-import { FICHA_BASE } from "./web-gratis-agente-servidor";
 
 export function correoRevisionExterna(
   web: WebExterna,
@@ -14,7 +13,7 @@ export function correoRevisionExterna(
 ): Correo {
   const n = comentarios.length;
   const subject = `${web.negocio} ha dejado ${n} ${n === 1 ? "comentario" : "comentarios"} en su web`;
-  const ficha = FICHA_BASE + web.lead;
+  const ficha = `https://www.dinkbit.es/panel/${web.marca}/ficha`;
   const filas = comentarios
     .map((c) => `<li><b>${c.numero}.</b> ${esc(c.texto)} <span style="color:#64748b">(${esc(nombrePagina(c.pagina))} · ${dispositivo(c.ancho_vista)})</span></li>`)
     .join("");
