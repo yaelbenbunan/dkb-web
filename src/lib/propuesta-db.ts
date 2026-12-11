@@ -1,6 +1,7 @@
 import "server-only";
 import { codigoEnlace, codigoVer, DIAS_ENLACE, estadoEnlace, idDeCodigo, leadDeCodigoVer } from "./propuesta-enlace";
 import { LIMITES, type EnvioComentarios } from "./propuesta-comentarios";
+import type { EnvioExterno } from "./revision-externa";
 import { getSupabaseAdmin } from "./supabase-admin";
 import { BUCKET_FICHAS } from "./ventas/archivos-ficha";
 import { FALTA_EN_LA_BASE } from "./ventas/db";
@@ -211,4 +212,55 @@ export async function marcarComentario(id: string, leadId: string, hecho: boolea
   if (!UUID.test(id)) return false;
   const r = await db().from("propuesta_comentarios").update({ resuelto_at: hecho ? new Date().toISOString() : null }).eq("id", id).eq("lead_id", leadId);
   return !r.error;
+}
+
+/* Webs externas (ver src/lib/revision-externa.ts) --------------------------- */
+
+export type ComentarioExterno = Comentario & { pagina: string | null };
+
+/**
+ * Guarda una tanda que manda la web de un cliente. Sin enlace ni autor: es el
+ * cliente. Con la misma tanda dos veces, no la duplica. Las funciones de arriba
+ * no leen `pagina`, así que las propuestas de «Web gratis» siguen igual aunque
+ * falte la columna.
+ */
+export async function guardarTandaExterna(
+  leadId: string,
+  envio: EnvioExterno,
+): Promise<{ ok: true; comentarios: ComentarioExterno[]; repetida: boolean } | { ok: false; error: "db" | "falta_migracion" }> {
+  const repetida = await db().from("propuesta_comentarios").select(`${COLUMNAS}, pagina`).eq("lead_id", leadId).eq("tanda", envio.tanda).order("numero");
+  if (repetida.error) return { ok: false, error: faltaTabla(repetida.error) ? "falta_migracion" : "db" };
+  if (repetida.data?.length) return { ok: true, comentarios: repetida.data as ComentarioExterno[], repetida: true };
+
+  const ultimo = await db().from("propuesta_comentarios").select("numero").eq("lead_id", leadId).order("numero", { ascending: false }).limit(1);
+  if (ultimo.error) return { ok: false, error: "db" };
+  const numeros = numerosSiguientes((ultimo.data?.[0]?.numero as number | undefined) ?? 0, envio.comentarios.length);
+  const filas = envio.comentarios.map((c, i) => ({
+    lead_id: leadId,
+    enlace_id: null,
+    autor: null,
+    tanda: envio.tanda,
+    numero: numeros[i],
+    pagina: c.pagina,
+    x_pct: c.x_pct,
+    y_px: c.y_px,
+    ancho_vista: c.ancho_vista,
+    texto: c.texto,
+  }));
+  const r = await db().from("propuesta_comentarios").insert(filas).select(`${COLUMNAS}, pagina`);
+  if (r.error) {
+    console.error("[propuesta-db] guardarTandaExterna:", r.error.message);
+    return { ok: false, error: faltaTabla(r.error) ? "falta_migracion" : "db" };
+  }
+  return { ok: true, comentarios: (r.data ?? []) as ComentarioExterno[], repetida: false };
+}
+
+export async function listarComentariosExternos(leadId: string): Promise<ComentarioExterno[] | "falta_migracion"> {
+  const r = await db().from("propuesta_comentarios").select(`${COLUMNAS}, pagina`).eq("lead_id", leadId).order("numero");
+  if (r.error) {
+    if (faltaTabla(r.error)) return "falta_migracion";
+    console.error("[propuesta-db] listarComentariosExternos:", r.error.message);
+    return [];
+  }
+  return (r.data ?? []) as ComentarioExterno[];
 }
