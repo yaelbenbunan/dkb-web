@@ -18,6 +18,7 @@ import {
 } from "@/lib/web-gratis";
 import { WEB_GRATIS_CONDICIONES_PATH } from "@/lib/web-gratis-rutas";
 import { enviarWebGratisAction } from "@/lib/web-gratis-action";
+import { ElegirCita } from "./ElegirCita";
 import { SelectorArchivos, useSubidas } from "./Subidas";
 import s from "./landing.module.css";
 
@@ -333,6 +334,7 @@ export function Cuestionario() {
             <p className="mt-3 text-lg leading-snug text-slate-800">
               En <strong>48-72 h laborables</strong> te enseñamos el diseño de tu página principal. Te escribimos por WhatsApp.
             </p>
+            <ElegirCita />
           </div>
         ) : descarte ? (
           <div className="py-4">
