@@ -227,7 +227,7 @@ export function StepDesign({
       </div>
 
       {htmlPropio !== null ? (
-        <HtmlDesign html={htmlPropio} onChange={(html) => setBlocks(setHtmlPropio(blocks, html))} />
+        <HtmlDesign campaignId={campaignId} html={htmlPropio} onChange={(html) => setBlocks(setHtmlPropio(blocks, html))} />
       ) : (
       <>
       {blocks.length === 0 && (

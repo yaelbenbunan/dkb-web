@@ -357,6 +357,58 @@ export function analizarHtmlCampana(html: string): AnalisisHtml {
   return { quitado, avisos, tieneBaja: tieneEnlaceBaja(doc) };
 }
 
+/** Una imagen metida en el propio código (`data:image/…;base64,…`), entre
+ *  comillas o dentro de un `url(…)`. */
+const INCRUSTADA = /(?:["'(]|&quot;|&#39;)\s*(data:image\/[a-z0-9.+-]+(?:;[a-z0-9=_-]+)*;base64,[^"'()&<>]+)/gi;
+
+/** Las imágenes incrustadas del diseño, sin repetir y tal como están escritas. */
+export function imagenesIncrustadas(html: string): string[] {
+  return [...new Set([...html.matchAll(INCRUSTADA)].map((m) => m[1]))];
+}
+
+/** El archivo que hay dentro de un `data:image/…;base64,…`, o null si está roto. */
+export function archivoDeIncrustada(data: string, nombre: string): File | null {
+  const coma = data.indexOf(",");
+  const tipo = data.slice(5, data.indexOf(";")).toLowerCase().replace("image/jpg", "image/jpeg");
+  try {
+    const binario = atob(data.slice(coma + 1).replace(/\s+/g, ""));
+    if (!binario) return null;
+    return new File([Uint8Array.from(binario, (c) => c.charCodeAt(0))], nombre, { type: tipo });
+  } catch {
+    return null;
+  }
+}
+
+function nombreDeArchivo(ruta: string): string {
+  const limpio = ruta.trim().split(/[?#]/)[0].split(/[\\/]/).pop() ?? "";
+  try {
+    return decodeURIComponent(limpio).normalize("NFC").toLowerCase();
+  } catch {
+    return limpio.normalize("NFC").toLowerCase();
+  }
+}
+
+/** Direcciones de imagen que apuntan a un archivo del ordenador de quien
+ *  maquetó (`images/logo.png`), en `src`, `background` y `url(…)`. */
+const RUTA_IMAGEN = /(\b(?:src|background)\s*=\s*)(["'])([^"']+)\2|(url\(\s*(?:["']|&quot;)?)([^"')&]+)/gi;
+const ES_DE_INTERNET = /^\s*(?:https?:|data:|\/\/|\{\{|\*\|)/i;
+
+/** Los nombres de archivo de las imágenes que faltan por subir. */
+export function imagenesLocales(html: string): string[] {
+  const rutas = [...html.matchAll(RUTA_IMAGEN)].map((m) => m[3] ?? m[5]);
+  return [...new Set(rutas.filter((r) => r.trim() && !ES_DE_INTERNET.test(r)).map(nombreDeArchivo))].filter((n) => /\.\w+$/.test(n));
+}
+
+/** Cambia las imágenes locales por su dirección de internet, por nombre de archivo. */
+export function ponerImagenesLocales(html: string, urls: ReadonlyMap<string, string>): string {
+  return html.replace(RUTA_IMAGEN, (todo, atributoSrc, comilla, ruta, abreUrl, rutaUrl) => {
+    const original: string = ruta ?? rutaUrl;
+    const url = ES_DE_INTERNET.test(original) ? undefined : urls.get(nombreDeArchivo(original));
+    if (!url) return todo;
+    return ruta !== undefined ? `${atributoSrc}${comilla}${url}${comilla}` : `${abreUrl}${url}`;
+  });
+}
+
 /** Lee un archivo respetando los acentos: UTF-8 y, si no lo es, el de Windows. */
 export function decodificarHtml(datos: ArrayBuffer | Uint8Array): string {
   try {
