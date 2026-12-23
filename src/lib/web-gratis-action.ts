@@ -11,6 +11,7 @@ import { ipDe, leerArchivos, unirAlLead, type Unido } from "@/lib/requisitos-web
 import { actualizarLeadWeb, registrarActividad, type Lead } from "@/lib/ventas/db";
 import { normalizarEmail } from "@/lib/ventas/dominio";
 import { crearLimitador } from "@/lib/ventas/formulario-web";
+import { nombreMeta } from "@/lib/ventas/nombres-meta";
 import { WEB_GRATIS_CAMPANA, WEB_GRATIS_ORIGEN, leerSolicitud, type PasoId } from "@/lib/web-gratis";
 import { attribution, utmFromFormData } from "@/lib/web-lead-origin";
 import { enviarAvisoRequisitosWeb } from "@/lib/whatsapp/aviso-email";
@@ -66,7 +67,8 @@ export async function enviarWebGratisAction(fd: FormData): Promise<ResultadoWebG
     const v = fd.get(k);
     return typeof v === "string" ? v.trim().slice(0, 300) : "";
   };
-  const { channel, campaign } = attribution(utmFromFormData(fd), { channel: "Meta", campaign: WEB_GRATIS_CAMPANA });
+  const { channel, campaign: campanaRecibida } = attribution(utmFromFormData(fd), { channel: "Meta", campaign: WEB_GRATIS_CAMPANA });
+  const campaign = nombreMeta(campanaRecibida);
   const consentimiento = consentFromFormData(fd);
   const requisitos: RequisitosWeb = {
     negocio: [d.empresa, d.queHaces].filter(Boolean).join(" — "),
@@ -97,8 +99,8 @@ export async function enviarWebGratisAction(fd: FormData): Promise<ResultadoWebG
       },
       extra: {
         ...(d.redes ? { redes: d.redes } : {}),
-        ...(texto("utm_term") ? { adset_name: texto("utm_term") } : {}),
-        ...(texto("utm_content") ? { ad_name: texto("utm_content") } : {}),
+        ...(texto("utm_term") ? { adset_name: nombreMeta(texto("utm_term")) } : {}),
+        ...(texto("utm_content") ? { ad_name: nombreMeta(texto("utm_content")) } : {}),
       },
     });
   } catch (error) {

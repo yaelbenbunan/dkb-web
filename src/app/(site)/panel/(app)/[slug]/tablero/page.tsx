@@ -6,6 +6,7 @@ import { listLeads, listUltimasNotas, listUsuarias } from "@/lib/ventas/db";
 import { TIPO_NEGOCIO_LABELS } from "@/lib/ventas/dominio";
 import { ahoraMadrid, formatoFechaHora } from "@/lib/ventas/metricas";
 import { filtrarPorOrigen, leerFiltroOrigen, opcionesOrigen } from "@/lib/ventas/filtros-origen";
+import { conNombresMeta } from "@/lib/ventas/nombres-meta";
 import { estadoSeguimiento, iniciales } from "@/lib/ventas/tablero";
 import { asegurarEnlace } from "@/lib/propuesta-db";
 import { urlEnlace } from "@/lib/propuesta-enlace";
@@ -31,12 +32,13 @@ export default async function TableroPage({
   const origen = leerFiltroOrigen(sp);
   const ahora = ahoraMadrid();
 
-  const [cargados, usuarias, notas] = await Promise.all([
+  const [leidos, usuarias, notas] = await Promise.all([
     listLeads(marca.id, { asignadaA: mias ? usuaria.id : undefined }),
     listUsuarias(),
     listUltimasNotas(marca.id),
   ]);
   const nombres = new Map(usuarias.map((u) => [u.id, u.nombre]));
+  const cargados = leidos.map(conNombresMeta);
   const opciones = opcionesOrigen(cargados);
   // dinkbit tiene dos tableros: el general y «Web gratis» (?embudo=web-gratis). Cada lead sale solo en el suyo.
   const conEmbudo = marca.slug === MARCA_DINKBIT_SLUG;

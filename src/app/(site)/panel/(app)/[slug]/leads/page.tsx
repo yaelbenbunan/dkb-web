@@ -4,6 +4,7 @@ import { listLeads, listUsuarias } from "@/lib/ventas/db";
 import { FASE_LABELS, ORIGEN_LABELS, TIPO_NEGOCIO_LABELS, esFase, flujoDeMarca } from "@/lib/ventas/dominio";
 import { ahoraMadrid, formatoSeguimiento } from "@/lib/ventas/metricas";
 import { filtrarPorOrigen, leerFiltroOrigen, opcionesOrigen } from "@/lib/ventas/filtros-origen";
+import { conNombresMeta } from "@/lib/ventas/nombres-meta";
 import { estadoSeguimiento } from "@/lib/ventas/tablero";
 import { isLeadEmailable } from "@/lib/lead-emailable";
 import { FiltrosOrigen } from "../../../_componentes/FiltrosOrigen";
@@ -36,11 +37,12 @@ export default async function LeadsPage({
   // Los archivados no reciben campañas: en esa vista el filtro no aplica.
   const mailing = sp.mailing === "1" && !archivados;
 
-  const [cargados, usuarias, enArchivo] = await Promise.all([
+  const [leidos, usuarias, enArchivo] = await Promise.all([
     listLeads(marca.id, { fase, asignadaA: mias ? usuaria.id : undefined, archivados }),
     listUsuarias(),
     archivados ? Promise.resolve(null) : listLeads(marca.id, { fase, asignadaA: mias ? usuaria.id : undefined, archivados: true }),
   ]);
+  const cargados = leidos.map(conNombresMeta);
   const opciones = opcionesOrigen(cargados);
   const todos = filtrarPorOrigen(cargados, origen);
   const nombres = Object.fromEntries(usuarias.map((u) => [u.id, u.nombre]));

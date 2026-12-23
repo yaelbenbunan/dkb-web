@@ -16,6 +16,7 @@ import { tarjeta, titulo } from "../../../../_componentes/estilos";
 import { AccionesLead } from "./AccionesLead";
 import { Asignacion } from "./Asignacion";
 import { DatosLead } from "./DatosLead";
+import { conNombresMeta } from "@/lib/ventas/nombres-meta";
 import { OrigenLead } from "./OrigenLead";
 import { EliminarLead } from "./EliminarLead";
 import { CierreWebGratis } from "./CierreWebGratis";
@@ -80,7 +81,7 @@ export default async function FichaLeadPage({ params, searchParams }: { params: 
             <Asignacion slug={slug} leadId={lead.id} asignadaA={lead.asignada_a} usuarias={activas} />
           </section>
           <DatosLead slug={slug} lead={lead} />
-          <OrigenLead slug={slug} lead={lead} />
+          <OrigenLead slug={slug} lead={conNombresMeta(lead)} />
           {/* Solo el equipo: datos y archivos del formulario «Tu web gratis». */}
           {(usuaria.rol === "admin" || usuaria.rol === "comercial") && <RequisitosWebLead lead={lead} />}
           {puedeEliminarLeads(usuaria) && <EliminarLead slug={slug} leadId={lead.id} negocio={lead.negocio} />}

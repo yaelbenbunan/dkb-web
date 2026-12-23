@@ -18,6 +18,7 @@ import {
   type CambiosLeadWeb,
   type Lead,
 } from "./db";
+import { nombreMeta } from "./nombres-meta";
 import { ETIQUETA_KIT_DIGITAL, faseDesdeEstadoPanel, MARCA_DINKBIT_SLUG } from "./dominio";
 
 /**
@@ -459,7 +460,7 @@ export function aLeadRow(l: Lead): LeadRow {
     review_comment: extra.review_comment ?? null,
     status: l.fase,
     channel: l.canal ?? null,
-    campaign: l.campana ?? null,
+    campaign: nombreMeta(l.campana) ?? null,
     notes: null,
     followup: null,
     followup_at: l.proximo_seguimiento,
