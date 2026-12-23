@@ -1,3 +1,4 @@
+import { parse, type DefaultTreeAdapterTypes } from "parse5";
 import { describe, expect, test } from "vitest";
 import { analizarHtmlCampana, decodificarHtml, htmlCampanaVacio, limpiarHtmlCampana, renderHtmlCampana } from "../campaign-html";
 
@@ -33,6 +34,46 @@ describe("limpiarHtmlCampana", () => {
     for (const html of [limpiarHtmlCampana(`<p>a</p>${malo}`), pintar(`<p>a</p>${malo}`).html]) {
       expect(html).not.toMatch(/<img|onerror/);
       expect(new DOMParser().parseFromString(html, "text/html").querySelector("img")).toBeNull();
+    }
+  });
+
+  const tieneAlgoMalo = (n: DefaultTreeAdapterTypes.ParentNode): boolean =>
+    n.childNodes.some(
+      (h) =>
+        "tagName" in h &&
+        (/^(script|iframe|object|embed|form|input|svg|math)$/.test(h.tagName) || h.attrs.some((a) => a.name.startsWith("on") || /^\s*javascript:/i.test(a.value)) || tieneAlgoMalo(h)),
+    );
+
+  // Lo que importa es cómo lo lee el navegador DESPUÉS de escribirlo, con
+  // scripts apagados (DOMParser) y encendidos (parse5 por defecto).
+  const estaLimpio = (html: string) => {
+    const malo = (el: Element) =>
+      /^(script|iframe|object|embed|form|input|svg|math)$/i.test(el.tagName) || [...el.attributes].some((a) => /^on/i.test(a.name) || /^\s*javascript:/i.test(a.value));
+    expect([...new DOMParser().parseFromString(html, "text/html").querySelectorAll("*")].filter(malo)).toEqual([]);
+    expect(tieneAlgoMalo(parse(html))).toBe(false);
+  };
+
+  test.each([
+    `<!--[if mso]> <!--[if x]--><p title="--><img src=x onerror=alert(1)>">a</p>`,
+    `<!--[if mso]> <!--[endif]--><p title="--><img src=x onerror=alert(1)>">a</p>`,
+    `<p title="<!--[if x]-->">a</p><p title="--><img src=x onerror=alert(1)>">b</p>`,
+    `<noscript>&lt;img src=x onerror=alert(1)&gt;</noscript>`,
+    `<noscript><p title="</noscript><img src=x onerror=alert(1)>">a</p></noscript>`,
+  ])("sigue limpio al volver a leerlo: %s", (malo) => {
+    const sucio = `${malo}<script>1</script>`; // obliga a reescribir
+    estaLimpio(limpiarHtmlCampana(sucio));
+    estaLimpio(pintar(sucio).html);
+  });
+
+  test("mezclas al azar de trozos conflictivos salen siempre limpias", () => {
+    const trozos = ["<!--", "-->", "--!>", "[if mso]>", "[if x]", "<![if x]>", "<![endif]", "[endif]", "<img src=x onerror=alert(1)>", `<p title="`, `">`, "</p>", "<noscript>", "</noscript>", "<style>", "</style>", "<title>", "</title>", "<svg>", "</svg>", "<table>", "<td>", "<form>", "</form>", "<script>", "</script>", "&lt;", "a", "<a href='javascript:1'>", "<!DOCTYPE x>", "<template>", "<textarea>", "<math><mtext>", "<select>"];
+    let semilla = 7;
+    const azar = (n: number) => (semilla = (semilla * 48271) % 2147483647) % n;
+    for (let i = 0; i < 500; i++) {
+      const html = Array.from({ length: 3 + azar(10) }, () => trozos[azar(trozos.length)]).join("");
+      const salida = pintar(html).html;
+      // Sin DOMParser, que en jsdom es muy lento para tantas vueltas.
+      if ([true, false].some((scriptingEnabled) => tieneAlgoMalo(parse(salida, { scriptingEnabled })))) throw new Error(`${html} => ${salida}`);
     }
   });
 

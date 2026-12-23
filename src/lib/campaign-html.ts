@@ -57,7 +57,7 @@ const QUITAR_ENTERO: Record<string, string> = {
   base: "la dirección base de los enlaces",
 };
 /** Se quita la etiqueta, pero lo de dentro se queda. */
-const DESENVOLVER: Record<string, string> = { form: "formularios", button: "botones de formulario" };
+const DESENVOLVER: Record<string, string> = { form: "formularios", button: "botones de formulario", noscript: "etiquetas noscript" };
 
 const ATRIBUTOS_URL = new Set(["href", "src", "background", "poster", "action", "formaction", "xlink:href", "srcset", "data"]);
 const ATRIBUTOS_FUERA = new Set(["srcdoc", "action", "formaction", "ping"]);
@@ -79,7 +79,8 @@ function limpiarArbol(padre: T.ParentNode, quitado: Set<string>) {
       // el comentario antes de tiempo y colar lo que venga detrás.
       const sucio =
         /<\s*(?:script|iframe|object|embed|form)\b|javascript:|[\s"'/]on[a-z]+\s*=/i.test(nodo.data) ||
-        /^\s*\[if[^\]]*[<>]/i.test(nodo.data);
+        /^\s*\[if[^\]]*[<>]/i.test(nodo.data) ||
+        /<!--\s*\[/.test(nodo.data); // un condicional dentro de otro
       if (!condicional || sucio) arbol.detachNode(nodo);
       if (condicional && sucio) quitado.add("scripts");
       continue;
@@ -142,8 +143,22 @@ function leer(html: string): { doc: T.Document; quitado: string[] } {
 
 function escribir(doc: T.Document): string {
   // `<![if !mso]>` y `<![endif]>` sueltos: el parser los lee como comentarios y
-  // los escribiría con guiones, que Outlook ya no reconoce.
-  return serialize(doc).replace(/<!--(\[(?:if [^\]<>]*|endif)\])-->/gi, "<!$1>");
+  // los escribiría con guiones, que Outlook ya no reconoce. Se decide nodo a
+  // nodo y no buscando en el texto final: un trozo parecido dentro de otro
+  // comentario o de un atributo dejaría comentarios sin cerrar.
+  const clave = crypto.randomUUID();
+  const sueltos: string[] = [];
+  const marcar = (padre: T.ParentNode) => {
+    for (const nodo of padre.childNodes) {
+      if (arbol.isElementNode(nodo)) marcar(nodo);
+      else if (arbol.isCommentNode(nodo) && /^\[(?:if [^\]<>]*|endif)\]$/i.test(nodo.data)) {
+        sueltos.push(nodo.data);
+        nodo.data = `${clave}:${sueltos.length - 1}`;
+      }
+    }
+  };
+  marcar(doc);
+  return serialize(doc, { scriptingEnabled: false }).replace(new RegExp(`<!--${clave}:(\\d+)-->`, "g"), (_, n) => `<!${sueltos[Number(n)]}>`);
 }
 
 function buscar(nodo: T.ParentNode, tag: string): T.Element | null {
