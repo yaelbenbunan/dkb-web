@@ -25,6 +25,17 @@ describe("limpiarHtmlCampana", () => {
     expect(html).not.toMatch(/form|input|malo/);
   });
 
+  test.each([
+    "<!--[if ><img src=x onerror=alert(1)>]-->",
+    "<!--[if ><img src=x>]-->",
+    "<!--[if mso]><img src=x onerror=alert(1)><![endif]-->",
+  ])("un comentario condicional no cuela etiquetas: %s", (malo) => {
+    for (const html of [limpiarHtmlCampana(`<p>a</p>${malo}`), pintar(`<p>a</p>${malo}`).html]) {
+      expect(html).not.toMatch(/<img|onerror/);
+      expect(new DOMParser().parseFromString(html, "text/html").querySelector("img")).toBeNull();
+    }
+  });
+
   test("lo ya limpio se queda igual al limpiarlo otra vez", () => {
     const una = limpiarHtmlCampana(`<!--[if mso]><table><tr><td><![endif]--><script>1</script><p>a</p>`);
     expect(limpiarHtmlCampana(una)).toBe(una);

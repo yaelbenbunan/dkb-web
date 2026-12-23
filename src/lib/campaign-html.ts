@@ -75,7 +75,11 @@ function limpiarArbol(padre: T.ParentNode, quitado: Set<string>) {
       // Solo se conservan los condicionales de Outlook; los demás son notas de
       // quien maquetó, que no pintan nada en el correo de un cliente.
       const condicional = /^\s*(?:\[if|<!\[endif|\[endif)/i.test(nodo.data);
-      const sucio = /<\s*(?:script|iframe|object|embed|form)\b|javascript:/i.test(nodo.data);
+      // Una condición con < o > dentro no es de Outlook: es un intento de cerrar
+      // el comentario antes de tiempo y colar lo que venga detrás.
+      const sucio =
+        /<\s*(?:script|iframe|object|embed|form)\b|javascript:|[\s"'/]on[a-z]+\s*=/i.test(nodo.data) ||
+        /^\s*\[if[^\]]*[<>]/i.test(nodo.data);
       if (!condicional || sucio) arbol.detachNode(nodo);
       if (condicional && sucio) quitado.add("scripts");
       continue;
@@ -139,7 +143,7 @@ function leer(html: string): { doc: T.Document; quitado: string[] } {
 function escribir(doc: T.Document): string {
   // `<![if !mso]>` y `<![endif]>` sueltos: el parser los lee como comentarios y
   // los escribiría con guiones, que Outlook ya no reconoce.
-  return serialize(doc).replace(/<!--(\[(?:if [^\]]*|endif)\])-->/gi, "<!$1>");
+  return serialize(doc).replace(/<!--(\[(?:if [^\]<>]*|endif)\])-->/gi, "<!$1>");
 }
 
 function buscar(nodo: T.ParentNode, tag: string): T.Element | null {
