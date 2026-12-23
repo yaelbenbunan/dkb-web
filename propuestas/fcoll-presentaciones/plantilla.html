@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Francisco Coll Presentaciones · Presentación de eventos</title>
+<meta name="description" content="Presentación de galas, ferias, fiestas, congresos y eventos deportivos. Cuéntame qué organizas y cuándo es.">
+<style>
+/*FUENTES*/
+:root{--noche:#14090c;--abrigo:#151c1f;--papel:#f3f3f4;--blanco:#fff;--tinta:#1d1114;--telon:#3b0d18;--ambar:#f0b264;--humo:#a9b6bb;--linea:#c6ced1;--margen:clamp(20px,5vw,72px);--ancho:1240px;--lado:max(var(--margen),calc((100vw - var(--ancho))/2))}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--noche);color:var(--blanco);font:400 17px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,p,ul{margin:0;padding:0}
+ul{list-style:none}
+h1,h2,h3,h4{font-family:Archivo,system-ui,sans-serif;text-wrap:balance}
+p{text-wrap:pretty}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--ambar);outline-offset:3px}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+header{position:sticky;top:0;z-index:5;background:var(--telon);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 var(--lado);height:68px}
+.marca{font-family:Archivo,sans-serif;font-size:19px;font-weight:400;text-decoration:none;white-space:nowrap}
+.marca b{font-weight:700}
+nav{display:flex;align-items:center;gap:30px;font-size:16px}
+nav a{text-decoration:none;padding:8px 0}
+nav a:not(.pedir):hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+nav .pedir{border:1px solid rgba(255,255,255,.55);border-radius:8px;padding:9px 20px;font-weight:600}
+nav .pedir:hover{background:#fff;color:var(--telon)}
+
+.portada,.cierre{position:relative;overflow:hidden;background:var(--telon);color:#fff}
+.portada :focus-visible,.cierre :focus-visible,header :focus-visible{outline-color:var(--ambar)}
+.trama{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.portada>:not(.trama),.cierre>:not(.trama){position:relative}
+.portada{display:grid;grid-template-columns:minmax(0,1fr) 420px;column-gap:clamp(36px,5vw,76px);align-items:center;padding:36px var(--lado) 72px 0;min-height:min(calc(100svh - 68px),820px)}
+.frase{display:block;padding-left:var(--lado);font-weight:500;white-space:nowrap;font-size:clamp(40px,5.3vw,80px);line-height:1;letter-spacing:-.03em}
+.led{display:block;position:relative;margin-top:26px;height:clamp(150px,16.5vw,232px);background:#16060a;border-radius:0 10px 10px 0;margin-left:-40px;overflow:hidden}
+.led canvas{display:block;width:100%;height:100%}
+.entrada{padding-left:var(--lado);margin-top:34px;font-size:20px;line-height:1.5;color:#efdcdf;max-width:calc(var(--lado) + 32em)}
+
+form{background:#fff;color:var(--tinta);border-radius:12px;padding:28px 28px 26px;display:grid;grid-template-columns:1fr 1fr;gap:15px 14px}
+form h2{grid-column:1/-1;font-size:25px;line-height:1.15;font-weight:600;letter-spacing:-.01em;margin-bottom:3px}
+.campo{display:block;min-width:0;font-size:15px;font-weight:600;line-height:1.3}
+.todo{grid-column:1/-1}
+.campo small{font-size:14px;font-weight:400;color:#4d5a5f}
+.campo input,.campo select{display:block;width:100%;min-width:0;height:46px;margin-top:5px;padding:0 12px;border:1px solid #9b8f92;border-radius:7px;background:#fff;color:var(--tinta);font:400 16px "Instrument Sans",sans-serif;appearance:none;-webkit-appearance:none}
+.campo select{padding-right:32px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%231d1114' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center}
+form :focus-visible{outline-color:#8c2338;outline-offset:1px}
+form button{grid-column:1/-1;height:52px;margin-top:4px;border:0;border-radius:8px;background:var(--telon);color:#fff;font:600 17px "Instrument Sans",sans-serif;cursor:pointer}
+form button:hover{background:#54152a}
+#aviso{grid-column:1/-1;font-size:15px;line-height:1.4;font-weight:600}
+#aviso[hidden]{display:none}
+
+.quien{color:#fff;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:stretch;background:#0d0608}
+.quien img{display:block;width:100%;height:100%;min-height:560px;max-height:760px;object-fit:cover;object-position:32% 40%}
+.quien .texto{align-self:center;padding:64px var(--lado) 64px clamp(32px,4.5vw,68px)}
+h2{font-weight:500;font-size:clamp(32px,3.7vw,52px);line-height:1.05;letter-spacing:-.02em}
+.quien p{margin-top:20px;font-size:18px;color:#d5dde0}
+
+.eventos{background:var(--papel);color:var(--tinta);padding:104px var(--lado) 112px}
+.cabeza p{margin-top:16px;font-size:19px;max-width:34em;color:#36444a}
+.cabeza{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
+.mandos{display:flex;gap:10px;flex:none}
+.mandos button{width:50px;height:50px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--tinta);box-shadow:inset 0 0 0 1px #8d7f83;cursor:pointer;display:grid;place-items:center;transition:background .15s}
+.mandos button:hover{background:var(--telon);color:#fff}
+.mandos svg{width:22px;height:22px}
+.mandos .pausa .seguir,.mandos .pausa.parado .parar{display:none}.mandos .pausa.parado .seguir{display:block}
+.eventos :focus-visible{outline-color:#8c2338}
+.carrusel{--h:clamp(280px,29vw,410px);display:flex;gap:22px;margin:40px calc(var(--lado)*-1) 0;padding:0 var(--lado) 4px;scroll-padding-left:var(--lado);overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x mandatory}
+.carrusel::-webkit-scrollbar{display:none}
+.carrusel.moviendo{scroll-snap-type:none}
+.carrusel figure{margin:0;flex:none;width:min(calc(var(--h)*var(--r)),82vw);scroll-snap-align:start}
+.carrusel img{display:block;width:100%;height:var(--h);object-fit:cover;border-radius:8px}
+figcaption{margin-top:13px;font-size:17px;line-height:1.4;color:#45535a;text-wrap:pretty}
+figcaption strong{display:block;font-size:20px;font-weight:600;line-height:1.3;color:var(--tinta);text-wrap:balance}
+.eventos .tambien{margin-top:68px;font-weight:500;font-size:clamp(25px,2.4vw,32px);line-height:1.15;letter-spacing:-.01em}
+.otros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin-top:26px}
+.otros h4{font-size:20px;font-weight:600;line-height:1.2;border-top:1px solid #8d7f83;padding-top:14px}
+.otros li{margin-top:13px;line-height:1.35}
+.otros strong{display:block;font-weight:600;font-size:17px;text-wrap:balance}
+.otros span{color:#45535a;font-size:16px}
+
+.cierre{padding:clamp(76px,10vw,140px) var(--lado)}
+.cierre h2{font-size:clamp(43px,7.200vw,108px);line-height:1.02;letter-spacing:-.04em;text-wrap:initial}
+.cierre h2 span{display:block}
+.cierre h2 span+span{color:var(--ambar)}
+.cita{display:flex;align-items:center;gap:22px;width:fit-content;max-width:100%;margin-top:clamp(34px,4.500vw,60px);padding:9px 9px 9px 28px;border-radius:12px;color:var(--tinta);background:#fff}
+.cita label{font-weight:600;font-size:17px;display:flex;align-items:center;gap:16px;white-space:nowrap}
+.cita input{height:48px;border:0;border-left:1px solid #b9c2c5;padding:0 0 0 16px;background:none;color:var(--tinta);font:400 17px "Instrument Sans",sans-serif}
+.cita button{display:flex;align-items:center;gap:12px;height:58px;padding:0 28px;border:0;border-radius:8px;background:var(--telon);color:#fff;font:600 18px "Instrument Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.cita button svg{width:22px;height:22px;transition:transform .2s}
+.cita button:hover{background:#54152a}.cita button:hover svg{transform:translateX(5px)}
+footer{display:flex;justify-content:space-between;gap:10px 30px;flex-wrap:wrap;padding:26px var(--lado) 34px;border-top:1px solid #2a3539;color:var(--humo);font-size:16px}
+
+@media (max-width:1100px) and (min-width:861px){.portada{grid-template-columns:minmax(0,1fr) 370px;column-gap:32px}form{padding:24px 22px}.led{height:150px}}
+@media (max-width:860px){
+ body{font-size:16px}
+ header{height:56px}
+ nav{gap:18px}nav a:not(.pedir){display:none}nav .pedir{font-size:15px;padding:5px 12px}
+ .marca{font-size:16px;line-height:1.1}.marca span{display:block;font-size:14px}
+ .portada{display:block;padding:22px 0 56px;min-height:0}
+ .frase{font-size:clamp(32px,9.6vw,60px)}
+ .led{height:clamp(84px,25vw,180px);margin-top:10px;margin-right:14px}
+ .entrada{font-size:16px;line-height:1.4;margin:14px 0 18px;padding-right:var(--margen);max-width:none}
+ form{margin:0 var(--margen);padding:18px 16px;gap:10px 12px}
+ form h2{font-size:21px;margin:0}
+ .campo input,.campo select{height:42px;margin-top:3px}
+ form button{height:48px}
+ .quien{display:block}
+ .quien img{min-height:0;height:auto;aspect-ratio:1/1;max-height:none;object-position:36% 50%}
+ .quien .texto{padding:36px var(--margen) 64px}
+ .eventos{padding:68px var(--margen) 72px}
+ .cabeza{display:block}.mandos{margin-top:22px}.mandos button{width:48px;height:48px}
+ .carrusel{--h:250px;gap:14px;margin-top:22px}
+ .eventos .tambien{margin-top:48px}
+ .otros{grid-template-columns:1fr;gap:30px}
+ .cierre{padding:68px var(--margen) 72px}
+ .cierre h2{font-size:10.7vw}
+ .cita{display:block;width:auto;border-radius:12px;padding:18px 16px 16px}
+ .cita label{display:block}.cita input{display:block;width:100%;min-width:0;margin-top:6px;border:1px solid #9b8f92;border-radius:7px;padding:0 12px;font-size:16px;appearance:none;-webkit-appearance:none}
+ .cita button{width:100%;justify-content:center;height:54px;margin-top:12px;font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+ <a class="marca" href="#inicio"><b>Francisco Coll</b> <span>Presentaciones</span></a>
+ <nav aria-label="Principal">
+  <a href="#presentacion">Presentación</a>
+  <a href="#eventos">Eventos</a>
+  <a class="pedir" href="#contacto">Contactar</a>
+ </nav>
+</header>
+
+<main id="inicio">
+<section class="portada">
+ <canvas class="trama" aria-hidden="true"></canvas>
+ <div>
+  <h1>
+   <span class="frase">Pongo voz a tu</span>
+   <!-- La pantalla de leds del escenario: completa la frase con cada tipo de evento y vuelve a empezar. -->
+   <span class="led"><canvas aria-hidden="true"></canvas><span class="oculto">evento</span></span>
+  </h1>
+  <p class="entrada">Presentación de galas, ferias, fiestas, congresos y pruebas deportivas.</p>
+ </div>
+ <form id="contacto" novalidate>
+  <h2>¿Qué organizas y cuándo?</h2>
+  <label class="campo todo">Nombre<input id="nombre" name="nombre" autocomplete="name" required></label>
+  <label class="campo todo">Teléfono o email<input id="via" name="via" required></label>
+  <label class="campo">Tipo de evento<select id="tipo" name="tipo"><option>Fiestas o gala</option><option>Feria</option><option>Deporte</option><option>Congreso</option><option>Fin de año</option><option>Otro</option></select></label>
+  <label class="campo">Fecha<input id="fecha" name="fecha" type="date"></label>
+  <label class="campo todo"><span>Lugar <small>(opcional)</small></span><input id="lugar" name="lugar"></label>
+  <button type="submit">Consultar disponibilidad</button>
+  <p id="aviso" role="status" hidden></p>
+ </form>
+</section>
+
+<section class="quien" id="presentacion" aria-labelledby="t-quien">
+ <img src="{{presentacion}}" width="1216" height="824" alt="Francisco Coll habla al micrófono en un escenario, de noche, con el guion en alto y una pantalla de leds detrás.">
+ <div class="texto">
+  <h2 id="t-quien">Soy Francisco&nbsp;Coll, y lo mío es el micrófono</h2>
+  <p>Presento chupinazos, fines de año, ferias, galas, congresos y eventos deportivos. En el escenario de la plaza, en el auditorio o a pie de pista.</p>
+  <p>Me verás a menudo en Almoradí y en los pueblos de la Vega Baja. También he narrado petanca en campeonatos nacionales y mundiales.</p>
+ </div>
+</section>
+
+<section class="eventos" id="eventos" aria-labelledby="t-eventos">
+ <div class="cabeza">
+  <div>
+   <h2 id="t-eventos">Eventos en los que he participado</h2>
+   <p>Una selección de fiestas, galas, premios y citas deportivas.</p>
+  </div>
+  <div class="mandos">
+   <button class="pausa" type="button" aria-label="Parar el movimiento"><svg class="parar" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.500 5H17v14h-3.500z"/></svg><svg class="seguir" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></button>
+   <button class="antes" type="button" aria-label="Evento anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button>
+   <button class="despues" type="button" aria-label="Evento siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
+  </div>
+ </div>
+ <div class="carrusel" role="region" aria-label="Fotos de eventos" tabindex="0">
+  <figure style="--r:1.042"><img src="{{almoradi}}" width="1024" height="983" alt="Francisco Coll, con traje azul, en el escenario de la plaza de Almoradí ante el público."><figcaption><strong>Coronación y Pregón de Feria y Fiestas</strong>Almoradí</figcaption></figure>
+  <figure style="--r:1.499"><img src="{{gala-deporte}}" width="1247" height="832" alt="Francisco Coll y otras tres personas en el escenario de la XXIX Gala del Deporte."><figcaption><strong>Gala del Deporte</strong>Almoradí</figcaption></figure>
+  <figure style="--r:1.747"><img src="{{petanca}}" width="1342" height="768" alt="Francisco Coll y Fran Guillén, con auriculares de narración y el pulgar en alto."><figcaption><strong>Mundial de Petanca</strong>Narración junto a Fran Guillén, hoy narrador de baloncesto y fútbol en DAZN</figcaption></figure>
+  <figure style="--r:1.004"><img src="{{algorfa}}" width="830" height="827" alt="Francisco Coll habla desde el atril en las fiestas de Algorfa, con tres mujeres en el escenario."><figcaption><strong>Coronación de Reinas y Damas</strong>Algorfa</figcaption></figure>
+  <figure style="--r:1.348"><img src="{{premios}}" width="1165" height="864" alt="Francisco Coll en el atril durante la entrega de un premio en los Premios Empresariales Vega Baja."><figcaption><strong>Premios Empresariales Vega Baja</strong>CONVEGA</figcaption></figure>
+ </div>
+
+ <h3 class="tambien">También he estado en</h3>
+ <div class="otros">
+ <div>
+  <h4>Fiestas</h4>
+  <ul>
+   <li><strong>Cargos Festeros de Moros y Cristianos 2026</strong><span>Almoradí</span></li>
+   <li><strong>Elección de Reinas y Damas</strong><span>Almoradí</span></li>
+   <li><strong>Acto de la Tercera Edad en Fiestas</strong><span>Almoradí</span></li>
+  </ul>
+ </div>
+ <div>
+  <h4>Navidad</h4>
+  <ul>
+   <li><strong>Feria de Navidad 2026</strong><span>Almoradí</span></li>
+   <li><strong>Feria de Navidad 2026</strong><span>Daya Vieja</span></li>
+   <li><strong>Festival de Navidad de la Escuela y Club de Gimnasia Rítmica</strong><span>Almoradí</span></li>
+  </ul>
+ </div>
+ <div>
+  <h4>Deporte</h4>
+  <ul>
+   <li><strong>Narración del Campeonato de España de Petanca</strong><span>Torrelavega, Cantabria</span></li>
+   <li><strong>Speaker de la Carrera 6K 2025</strong><span>Heredades</span></li>
+   <li><strong>Clausura de las Escuelas Deportivas</strong><span>Almoradí</span></li>
+  </ul>
+ </div>
+ </div>
+</section>
+
+<section class="cierre" aria-labelledby="t-cierre">
+ <canvas class="trama" aria-hidden="true"></canvas>
+ <h2 id="t-cierre"><span>Tú pones la fecha.</span> <span>Yo pongo la voz.</span></h2>
+ <!-- La fecha elegida aquí pasa al formulario de arriba. -->
+ <div class="cita">
+  <label>¿Qué día es?<input id="fecha-cierre" type="date"></label>
+  <button type="button" id="ir">Consultar disponibilidad<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button>
+ </div>
+</section>
+</main>
+
+<footer><span>Francisco Coll Presentaciones</span><span>Instagram: @coll.1971</span></footer>
+
+<script>
+const $=s=>document.querySelector(s);
+
+const f=$("#contacto");
+f.addEventListener("submit",e=>{e.preventDefault();const a=$("#aviso"),n=$("#nombre"),v=$("#via"),t=v.value.trim();a.hidden=false;
+ if(!n.value.trim()){a.textContent="Escribe tu nombre.";n.focus()}
+ else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)&&!/^\+?[\d\s().-]{9,}$/.test(t)){a.textContent="Escribe un teléfono o un email válido para poder responderte.";v.focus()}
+ else a.textContent="Esto es una muestra: no se ha enviado nada. En la web publicada, el mensaje le llegará a Francisco Coll."});
+
+/* Pantalla de leds: escribe cada palabra en un lienzo pequeño y enciende un punto por píxel. */
+const lienzo=$(".led canvas"),c=lienzo.getContext("2d"),palabras=["EVENTO","GALA","FERIA","CHUPINAZO","CONGRESO","CARRERA","NOCHEVIEJA"];
+let paso,cols,filas,mapas,ahora=0;
+const ruido=(x,y)=>{const n=Math.sin(x*12.9898+y*78.233)*43758.5453;return n-Math.floor(n)};
+function preparar(){
+ const r={width:lienzo.offsetWidth,height:lienzo.offsetHeight},d=Math.min(devicePixelRatio||1,2);
+ lienzo.width=r.width*d;lienzo.height=r.height*d;c.setTransform(d,0,0,d,0,0);
+ paso=r.height/34;cols=Math.ceil(r.width/paso);filas=34;
+ const inicio=Math.round((parseFloat(getComputedStyle($(".frase")).paddingLeft)+40)/paso),hueco=cols-inicio-3;
+ const o=document.createElement("canvas");o.width=cols;o.height=filas;const q=o.getContext("2d",{willReadFrequently:true});
+ const alto=20,cuerpo=alto/.69;q.textBaseline="alphabetic";q.fillStyle="#fff";
+ /* Todas las palabras llenan la pantalla a lo alto; las largas se estrechan para caber. */
+ mapas=palabras.map(p=>{q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,cols,filas);q.font=`600 ${cuerpo}px Archivo`;
+  q.setTransform(Math.min(1,hueco/q.measureText(p).width),0,0,1,inicio,(filas+alto)/2);
+  q.fillText(p,0,0);const px=q.getImageData(0,0,cols,filas).data;
+  return Float32Array.from({length:cols*filas},(_,i)=>px[i*4+3]/255)});
+}
+/* Una sola luz cálida: marfil arriba y ámbar abajo, con un leve parpadeo entre puntos. */
+const color=(x,y,v)=>{const k=Math.min(1,Math.max(0,(y/filas-.2)/.6)),n=(ruido(x,y)-.5)*22;return `rgba(${Math.round(255-k*13+n*.3)},${Math.round(238-k*62+n)},${Math.round(208-k*112+n)},${v})`};
+function pintar(antes,despues,corte){
+ c.clearRect(0,0,lienzo.width,lienzo.height);const radio=paso*.41;
+ for(let y=0;y<filas;y++)for(let x=0;x<cols;x++){
+  const v=(x<corte?mapas[despues]:mapas[antes])[y*cols+x],frente=corte>0&&corte<cols&&Math.abs(x-corte)<1.5;
+  c.fillStyle=frente?"rgba(240,178,100,.45)":v>.3?color(x,y,Math.min(1,v+.15)):"rgba(240,178,100,.09)";
+  c.beginPath();c.arc((x+.5)*paso,(y+.5)*paso,radio,0,7);c.fill()}
+}
+const quieto=matchMedia("(prefers-reduced-motion:reduce)").matches;
+
+/* Trama de puntos del fondo: una onda de luz la recorre con cada palabra y los puntos crecen bajo el ratón. */
+function trama(lona){
+ const x=lona.getContext("2d"),caja=lona.parentElement;let an,al,ondas=[],raton=null,fuerza=0,viva=false;
+ const medir=()=>{const d=Math.min(devicePixelRatio||1,2);an=lona.offsetWidth;al=lona.offsetHeight;lona.width=an*d;lona.height=al*d;x.setTransform(d,0,0,d,0,0);dibujar(performance.now())};
+ function dibujar(ahora){
+  x.clearRect(0,0,an,al);const p=an<700?11:14,base=new Path2D,luz=new Path2D;
+  for(let j=0,y=0;y<al+p;j++,y+=p*.866)for(let i=0;i<an/p+1;i++){
+   const cx=(i+(j%2)/2)*p,u=cx/an,v=y/al;
+   let k=.5+.5*Math.sin(u*5.2+v*3.4+Math.sin(v*5-u*2)*1.1);k=.12+k*.4;let b=0;
+   for(const o of ondas){const f=(ahora-o.t)/2600,g=(Math.hypot(cx-o.x,y-o.y)-f*Math.hypot(an,al)*.9)/150;b=Math.max(b,Math.exp(-g*g)*(1-f))}
+   if(raton)b=Math.max(b,Math.exp(-((cx-raton.x)**2+(y-raton.y)**2)/9000)*fuerza);
+   const radio=p*k*.5;base.moveTo(cx+radio,y);base.arc(cx,y,radio,0,7);
+   if(b>.05){const s=p*b*.23;luz.moveTo(cx+s,y);luz.arc(cx,y,s,0,7)}}
+  x.fillStyle="#5a1a2a";x.fill(base);x.fillStyle="#94523f";x.fill(luz)}
+ const bucle=t=>{ondas=ondas.filter(o=>t-o.t<2600);fuerza+=((raton&&raton.dentro?1:0)-fuerza)*.12;dibujar(t);
+  viva=ondas.length>0||(raton&&(raton.dentro?fuerza<.98:fuerza>.01));if(viva)requestAnimationFrame(bucle)};
+ const arrancar=()=>{if(!viva){viva=true;requestAnimationFrame(bucle)}};
+ if(!quieto){caja.addEventListener("pointermove",e=>{if(e.pointerType!=="mouse")return;const r=lona.getBoundingClientRect();raton={x:e.clientX-r.left,y:e.clientY-r.top,dentro:true};arrancar()});
+  caja.addEventListener("pointerleave",()=>{if(raton){raton.dentro=false;arrancar()}})}
+ new ResizeObserver(medir).observe(lona);medir();
+ return (u,v)=>{if(!quieto){ondas.push({x:an*u,y:al*v,t:performance.now()});arrancar()}}}
+const ondaPortada=trama($(".portada .trama")),ondaCierre=trama($(".cierre .trama"));
+
+/* Las palabras paran si la portada no se ve o mientras se rellena el formulario. */
+let portadaVisible=true;
+new IntersectionObserver(([e])=>portadaVisible=e.isIntersecting).observe($(".portada"));
+new IntersectionObserver(([e])=>{if(e.isIntersecting)ondaCierre(.2,.8)},{threshold:.4}).observe($(".cierre"));
+function cambiar(){
+ if(!portadaVisible||document.hidden||f.contains(document.activeElement))return void setTimeout(cambiar,800);
+ const sig=(ahora+1)%palabras.length,t0=performance.now(),dura=800;ondaPortada(.3,.5);
+ const cuadro=t=>{const p=Math.min(1,Math.max(0,(t-t0)/dura));pintar(ahora,sig,p*cols);
+  if(p<1)requestAnimationFrame(cuadro);else{ahora=sig;setTimeout(cambiar,2600)}};
+ requestAnimationFrame(cuadro)}
+(document.fonts?document.fonts.load("600 40px Archivo"):Promise.resolve()).finally(()=>{preparar();pintar(0,0,0);if(!quieto)setTimeout(cambiar,1600);
+ let ancho=innerWidth;addEventListener("resize",()=>{if(innerWidth!==ancho){ancho=innerWidth;preparar();pintar(ahora,ahora,0)}})});
+
+/* Carrusel sin fin: la tira se repite tres veces y siempre se vuelve a la copia del medio. */
+const tira=$(".carrusel"),pausa=$(".pausa"),originales=[...tira.children],n=originales.length;
+const copia=()=>originales.map(o=>{const k=o.cloneNode(true);k.setAttribute("aria-hidden","true");return k});
+tira.prepend(...copia());tira.append(...copia());
+const piezas=[...tira.children],sitio=i=>piezas[i].offsetLeft-piezas[0].offsetLeft,vuelta=()=>sitio(n);
+let meta=n,moviendo=0,parado=quieto,encima=false,ultimo=performance.now();
+const cerca=()=>piezas.reduce((m,_,i)=>Math.abs(sitio(i)-tira.scrollLeft)<Math.abs(sitio(m)-tira.scrollLeft)?i:m,0);
+const centrar=()=>{let s=tira.scrollLeft;if(meta>=2*n){meta-=n;s-=vuelta()}else if(meta<n){meta+=n;s+=vuelta()}if(s!==tira.scrollLeft)tira.scrollLeft=s};
+function mover(paso){
+ if(!moviendo)meta=cerca();
+ tira.classList.add("moviendo");centrar();meta+=paso;ultimo=performance.now();
+ const de=tira.scrollLeft,a=sitio(meta),t0=performance.now(),id=++moviendo,dura=quieto?1:620;
+ const cuadro=t=>{if(id!==moviendo)return;const p=Math.min(1,Math.max(0,(t-t0)/dura));tira.scrollLeft=de+(a-de)*(1-(1-p)**3);
+  if(p<1)requestAnimationFrame(cuadro);else{centrar();tira.classList.remove("moviendo");moviendo=0;ultimo=performance.now()}};
+ requestAnimationFrame(cuadro)}
+tira.scrollLeft=sitio(n);
+let reposo;tira.addEventListener("scroll",()=>{if(moviendo)return;ultimo=performance.now();clearTimeout(reposo);reposo=setTimeout(()=>{if(!moviendo){meta=cerca();centrar()}},180)});
+addEventListener("resize",()=>{if(!moviendo)tira.scrollLeft=sitio(meta)});
+$(".antes").onclick=()=>mover(-1);$(".despues").onclick=()=>mover(1);
+tira.addEventListener("keydown",e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();mover(d)}});
+tira.addEventListener("pointerenter",e=>encima=e.pointerType==="mouse");tira.addEventListener("pointerleave",()=>encima=false);
+const rotulo=()=>{pausa.classList.toggle("parado",parado);pausa.setAttribute("aria-label",parado?"Reanudar el movimiento":"Parar el movimiento")};
+pausa.onclick=()=>{parado=!parado;ultimo=performance.now()-2600;rotulo()};rotulo();
+let tiraVisible=false;new IntersectionObserver(([e])=>{tiraVisible=e.isIntersecting;ultimo=performance.now()},{threshold:.3}).observe(tira);
+setInterval(()=>{if(!parado&&!encima&&!moviendo&&tiraVisible&&!document.hidden&&document.activeElement!==tira&&performance.now()-ultimo>2800)mover(1)},200);
+
+$("#ir").onclick=()=>{const d=$("#fecha-cierre").value;if(d)$("#fecha").value=d;
+ $("#inicio").scrollIntoView({behavior:quieto?"auto":"smooth"});$("#nombre").focus({preventScroll:true})};
+</script>
+</body>
+</html>
