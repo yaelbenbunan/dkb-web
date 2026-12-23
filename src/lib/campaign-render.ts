@@ -1,4 +1,5 @@
-import type { Block, BlockAlign, CampaignStyle, ImageWidth, TextStyle } from "./campaign-blocks";
+import { getHtmlPropio, type Block, type BlockAlign, type CampaignStyle, type ImageWidth, type TextStyle } from "./campaign-blocks";
+import { renderHtmlCampana } from "./campaign-html";
 import { sanitizeRichText, richTextToPlain, isRichTextEmpty } from "./rich-text";
 import { fallbackPreheader, renderPreheaderHtml, sanitizePreheader } from "./email-preheader";
 
@@ -118,6 +119,16 @@ export function renderCampaignEmail(
   style: CampaignStyle,
   ctx: { preheader?: string; unsubscribeUrl: string },
 ): { html: string; text: string } {
+  // Con HTML propio no hay marco ni estilos de la casa: sale el diseño tal cual.
+  // Sin texto previo escrito no se inventa ninguno, que el diseño puede traerlo.
+  const propio = getHtmlPropio(blocks);
+  if (propio !== null) {
+    return renderHtmlCampana(propio, {
+      preheader: sanitizePreheader(ctx.preheader),
+      unsubscribeUrl: safeUrl(ctx.unsubscribeUrl),
+    });
+  }
+
   const rawAccent = style.accentHex.startsWith("#") ? style.accentHex : `#${style.accentHex}`;
   const accent = safeColor(rawAccent, "#187bef");
   const DEFAULT_FONT = "'Source Sans Pro','Source Sans 3',Helvetica,Arial,sans-serif";
@@ -218,6 +229,8 @@ export function renderCampaignEmail(
       }
       case "divider":
         return `<tr><td style="padding:${pad(b, 8)};"><hr style="border:none;border-top:1px solid #e2e8f0;margin:0;" /></td></tr>`;
+      case "rawhtml":
+        return ""; // se pinta arriba, entero
       case "footer":
         textLines.push("", b.props.orgLine, `Darse de baja: ${ctx.unsubscribeUrl}`);
         return `<tr><td style="padding:${pad(b, 22, 28)};border-top:1px solid #eef2f7;font-size:12px;color:#94a3b8;">

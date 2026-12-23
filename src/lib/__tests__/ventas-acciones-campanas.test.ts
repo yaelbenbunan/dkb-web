@@ -52,6 +52,8 @@ import {
   crearBorradorCampanaAction,
   enviarCampanaAction,
   enviarPruebaCampanaAction,
+  editarCampanaAction,
+  generarCampanaAction,
   guardarBloquesCampanaAction,
   guardarPlantillaCampanaAction,
   programarCampanaAction,
@@ -194,5 +196,38 @@ describe("actualizarModulosAction", () => {
   test("devuelve el error de la base (p. ej. migración pendiente)", async () => {
     m.actualizarModulosMarca.mockResolvedValue({ ok: false, error: "Falta ejecutar en Supabase la migración" });
     expect(await actualizarModulosAction("m-hyd", null, fd([["campanas", "on"]]))).toEqual({ ok: false, error: "Falta ejecutar en Supabase la migración" });
+  });
+});
+
+describe("HTML propio", () => {
+  const conHtml = [{ id: "html", type: "rawhtml", props: { html: "<p>Hola</p>" } }];
+
+  test("al guardar se limpia", async () => {
+    const sucio = [{ id: "html", type: "rawhtml", props: { html: "<p>Hola</p><script>x</script>" } }];
+    expect(await guardarBloquesCampanaAction("hydrup", "c1", JSON.stringify(sucio))).toEqual({ ok: true });
+    const html = m.updateCampaign.mock.calls[0][1].blocks[0].props.html;
+    expect(html).toContain("<p>Hola</p>");
+    expect(html).not.toContain("script");
+  });
+
+  test("una plantilla con HTML se copia sin pasar por la IA ni pedir concepto", async () => {
+    m.listEmailTemplates.mockResolvedValue([{ id: "t1", blocks: conHtml }]);
+    m.getBuiltinTemplates.mockResolvedValue([]);
+    expect(await generarCampanaAction("hydrup", "c1", "", "", "t1")).toEqual({ ok: true });
+    expect(m.updateCampaign).toHaveBeenCalledWith("c1", { blocks: conHtml });
+    expect(m.generateCampaignBlocks).not.toHaveBeenCalled();
+  });
+
+  test("una plantilla de bloques sigue pidiendo concepto", async () => {
+    m.listEmailTemplates.mockResolvedValue([{ id: "t1", blocks: [] }]);
+    m.getBuiltinTemplates.mockResolvedValue([]);
+    expect((await generarCampanaAction("hydrup", "c1", " ", "", "t1")).ok).toBe(false);
+    expect(m.generateCampaignBlocks).not.toHaveBeenCalled();
+  });
+
+  test("la IA no edita HTML propio", async () => {
+    m.getCampaign.mockResolvedValue({ ...CAMPANA, blocks: conHtml });
+    expect((await editarCampanaAction("hydrup", "c1", "ponlo azul")).ok).toBe(false);
+    expect(m.editCampaignBlocks).not.toHaveBeenCalled();
   });
 });

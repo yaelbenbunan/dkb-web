@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAccionesCampana } from "./AccionesCampana";
-import { blocksSchema, DEFAULT_STYLE, type Block, type CampaignStyle } from "@/lib/campaign-blocks";
+import { blocksSchema, DEFAULT_STYLE, getHtmlPropio, type Block, type CampaignStyle } from "@/lib/campaign-blocks";
 import { DEFAULT_SENDER_NAME, isValidSenderName, sanitizeSenderName } from "@/lib/email-from";
 import {
   MAX_PREHEADER_LENGTH,
@@ -13,6 +13,7 @@ import {
 } from "@/lib/email-preheader";
 import type { CampaignRow, EmailTemplateRow } from "@/lib/campaigns";
 import type { LeadRow } from "@/lib/imagina-leads";
+import { AvisosHtml } from "./HtmlDesign";
 import { PreviewFrame } from "./PreviewFrame";
 import { StepConcept } from "./StepConcept";
 import { StepDesign } from "./StepDesign";
@@ -57,6 +58,9 @@ export function CampaignWizard({
   const [name, setName] = useState(campaign.name ?? "");
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
 
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const htmlPropio = getHtmlPropio(blocks);
+
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -80,7 +84,10 @@ export function CampaignWizard({
     setBlocksState(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      void acciones.guardarBloques(campaign.id, JSON.stringify(next));
+      acciones
+        .guardarBloques(campaign.id, JSON.stringify(next))
+        .then((res) => setSaveError(res.ok ? null : res.error || "No se pudo guardar el diseño."))
+        .catch(() => setSaveError("No se pudo guardar el diseño. Revisa la conexión y vuelve a tocarlo."));
     }, SAVE_DEBOUNCE_MS);
   };
 
@@ -284,6 +291,12 @@ export function CampaignWizard({
             padding: 20,
           }}
         >
+          {saveError && (
+            <p role="alert" style={{ margin: "0 0 16px", fontSize: 13, color: "#b91c1c" }}>
+              {saveError}
+            </p>
+          )}
+          {step === 4 && htmlPropio !== null && <AvisosHtml html={htmlPropio} soloAvisos />}
           {step === 1 && (
             <StepConcept
               campaignId={campaign.id}

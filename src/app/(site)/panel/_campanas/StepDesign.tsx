@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAccionesCampana } from "./AccionesCampana";
 import {
   newBlock,
+  getHtmlPropio,
+  setHtmlPropio,
   ALIGNMENTS,
   getSectionSpacing,
   setSectionSpacing,
@@ -19,6 +21,7 @@ import {
   type HeroCta,
 } from "@/lib/campaign-blocks";
 import { plainToRichText, richTextToPlain } from "@/lib/rich-text";
+import { HtmlDesign } from "./HtmlDesign";
 import { RichTextField } from "./RichTextField";
 
 const TYPE_LABELS: Record<BlockType, string> = {
@@ -29,6 +32,7 @@ const TYPE_LABELS: Record<BlockType, string> = {
   button: "Botón",
   image: "Imagen",
   divider: "Separador",
+  rawhtml: "HTML propio",
   footer: "Pie",
 };
 
@@ -183,8 +187,49 @@ export function StepDesign({
     });
   };
 
+  const htmlPropio = getHtmlPropio(blocks);
+  const elegirModo = (html: boolean) => {
+    if (html === (htmlPropio !== null)) return;
+    if (!html && htmlPropio?.trim() && !window.confirm("Se borrará el HTML de esta campaña y volverás al diseño con bloques. ¿Seguir?")) return;
+    setBlocks(setHtmlPropio(blocks, html ? "" : null));
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div role="group" aria-label="Cómo se diseña el correo" style={{ display: "flex", gap: 4, padding: 4, background: "#f1f5f9", borderRadius: 10, alignSelf: "flex-start" }}>
+        {[
+          { html: false, texto: "Con bloques" },
+          { html: true, texto: "HTML propio" },
+        ].map(({ html, texto }) => {
+          const activo = html === (htmlPropio !== null);
+          return (
+            <button
+              key={texto}
+              type="button"
+              aria-pressed={activo}
+              onClick={() => elegirModo(html)}
+              style={{
+                border: "none",
+                borderRadius: 7,
+                padding: "7px 14px",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+                background: activo ? "#fff" : "transparent",
+                color: activo ? "#187bef" : "#475569",
+                boxShadow: activo ? "0 1px 2px rgba(15,23,42,.15)" : "none",
+              }}
+            >
+              {texto}
+            </button>
+          );
+        })}
+      </div>
+
+      {htmlPropio !== null ? (
+        <HtmlDesign html={htmlPropio} onChange={(html) => setBlocks(setHtmlPropio(blocks, html))} />
+      ) : (
+      <>
       {blocks.length === 0 && (
         <p style={{ fontSize: 14, color: "#64748b", margin: 0 }}>
           Todavía no hay bloques. Añade uno abajo o vuelve al paso 1 para generar una propuesta.
@@ -357,6 +402,8 @@ export function StepDesign({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       <div
         style={{

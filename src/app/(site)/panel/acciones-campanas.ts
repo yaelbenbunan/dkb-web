@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { editCampaignBlocks, generateCampaignBlocks } from "@/lib/campaign-ai";
-import { blocksSchema, sanitizeBlocks, type Block } from "@/lib/campaign-blocks";
+import { blocksSchema, getHtmlPropio, sanitizeBlocks, type Block } from "@/lib/campaign-blocks";
 import { uploadCampaignImage } from "@/lib/campaign-images";
 import { AI_FAILURE_MESSAGE, parseLeadIds, SCHEDULE_ERROR_MESSAGE, sendErrorMessage } from "@/lib/campaign-mensajes";
 import { checkScheduleTime } from "@/lib/campaign-schedule";
@@ -91,7 +91,7 @@ export async function generarCampanaAction(
   templateId?: string,
 ): Promise<Resultado> {
   const trimmedConcept = concept.trim();
-  if (!trimmedConcept) return { ok: false, error: "Falta el concepto de la campaña." };
+  if (!trimmedConcept && !templateId) return { ok: false, error: "Falta el concepto de la campaña." };
   const r = await campanaDeMarca(slug, campaignId);
   if (!r.ok) return r;
 
@@ -103,6 +103,14 @@ export async function generarCampanaAction(
     const parsed = template ? blocksSchema.safeParse(template.blocks) : null;
     if (parsed?.success) templateBlocks = parsed.data;
   }
+
+  // Una plantilla con HTML propio se usa tal cual: la IA solo sabe de bloques.
+  if (templateBlocks && getHtmlPropio(templateBlocks) !== null) {
+    await updateCampaign(campaignId, { blocks: sanitizeBlocks(templateBlocks), ...(trimmedConcept ? { concept: trimmedConcept } : {}) });
+    refrescar(slug);
+    return { ok: true };
+  }
+  if (!trimmedConcept) return { ok: false, error: "Falta el concepto de la campaña." };
 
   const res = await generateCampaignBlocks({ concept: trimmedConcept, refs: refs.trim() || undefined, templateBlocks });
   if (!res.ok) return { ok: false, error: AI_FAILURE_MESSAGE[res.reason] };
@@ -118,6 +126,7 @@ export async function editarCampanaAction(slug: string, campaignId: string, inst
   if (!r.ok) return r;
   const parsed = blocksSchema.safeParse(r.campaign.blocks);
   if (!parsed.success || parsed.data.length === 0) return { ok: false, error: "La campaña no tiene bloques válidos." };
+  if (getHtmlPropio(parsed.data) !== null) return { ok: false, error: "La IA no puede editar un diseño con HTML propio. Cambia el código directamente." };
   const res = await editCampaignBlocks(parsed.data, trimmed);
   if (!res.ok) return { ok: false, error: AI_FAILURE_MESSAGE[res.reason] };
   await updateCampaign(campaignId, { blocks: sanitizeBlocks(res.blocks) });

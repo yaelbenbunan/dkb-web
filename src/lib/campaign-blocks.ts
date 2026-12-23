@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CONTACT_INFO } from "./contact-info";
 import { sanitizeRichText } from "./rich-text";
+import { limpiarHtmlCampana, MAX_HTML_CAMPANA } from "./campaign-html";
 
 // Alineación disponible en todos los bloques con contenido. Es opcional en
 // todos: sin ella cada bloque mantiene la alineación que tenía de siempre, así
@@ -108,9 +109,13 @@ const image = z.object({
   align: align.optional(),
 });
 const divider = z.object({});
+/** Correo entero con HTML propio. No es una sección más: si la campaña lleva
+ *  uno, el correo ES ese HTML y los demás bloques se quedan guardados sin
+ *  pintarse, por si se vuelve al editor de bloques. */
+const rawhtml = z.object({ html: z.string().max(MAX_HTML_CAMPANA) });
 const footer = z.object({ orgLine: z.string(), unsubscribe: z.literal(true) });
 
-const propsByType = { hero, paragraph, textbox, checklist, button, image, divider, footer } as const;
+const propsByType = { hero, paragraph, textbox, checklist, button, image, divider, rawhtml, footer } as const;
 export type BlockType = keyof typeof propsByType;
 
 // `spacing` va fuera de `props` a propósito: no es contenido del bloque, es
@@ -126,6 +131,7 @@ export const blockSchema = z.discriminatedUnion("type", [
   z.object({ ...blockBase, type: z.literal("button"), props: button }),
   z.object({ ...blockBase, type: z.literal("image"), props: image }),
   z.object({ ...blockBase, type: z.literal("divider"), props: divider }),
+  z.object({ ...blockBase, type: z.literal("rawhtml"), props: rawhtml }),
   z.object({ ...blockBase, type: z.literal("footer"), props: footer }),
 ]);
 export type Block = z.infer<typeof blockSchema>;
@@ -156,9 +162,22 @@ export function newBlock(type: BlockType): Block {
     button: { label: "Botón", url: "https://www.dinkbit.es" },
     image: { src: "https://www.dinkbit.es/img/logo/dinkbit-email.png" },
     divider: {},
+    rawhtml: { html: "" },
     footer: DEFAULT_FOOTER_BLOCK.props,
   };
   return blockSchema.parse({ id, type, props: defaults[type] });
+}
+
+/** El HTML propio de la campaña, o `null` si se monta con bloques. */
+export function getHtmlPropio(blocks: Block[]): string | null {
+  for (const b of blocks) if (b.type === "rawhtml") return b.props.html;
+  return null;
+}
+
+/** Pone, cambia o (con `null`) quita el HTML propio sin tocar los demás bloques. */
+export function setHtmlPropio(blocks: Block[], html: string | null): Block[] {
+  const resto = blocks.filter((b) => b.type !== "rawhtml");
+  return html === null ? resto : [...resto, { id: "html", type: "rawhtml", props: { html } }];
 }
 
 /** Espaciado que tiene puesto el diseño ahora mismo, o `undefined` si ningún
@@ -196,6 +215,8 @@ export function sanitizeBlocks(blocks: Block[]): Block[] {
           : { ...b, props: { ...b.props, bodyHtml: sanitizeRichText(b.props.bodyHtml) } };
       case "textbox":
         return { ...b, props: { ...b.props, html: sanitizeRichText(b.props.html) } };
+      case "rawhtml":
+        return { ...b, props: { html: limpiarHtmlCampana(b.props.html) } };
       default:
         return b;
     }

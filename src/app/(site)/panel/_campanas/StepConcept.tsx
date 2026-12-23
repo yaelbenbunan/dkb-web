@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useAccionesCampana } from "./AccionesCampana";
 import type { EmailTemplateRow } from "@/lib/campaigns";
-import type { Block } from "@/lib/campaign-blocks";
+import { blocksSchema, getHtmlPropio, setHtmlPropio, type Block } from "@/lib/campaign-blocks";
 
 const AI_TEMPLATE_ID = "__ai__";
 
@@ -30,6 +30,8 @@ const textareaStyle = {
 export function StepConcept({
   campaignId,
   templates,
+  blocks,
+  setBlocks,
   goTo,
 }: {
   campaignId: string;
@@ -47,6 +49,7 @@ export function StepConcept({
   const [pending, start] = useTransition();
 
   const onGenerate = () => {
+    if (getHtmlPropio(blocks)?.trim() && !window.confirm("Se borrará el HTML de esta campaña y se pondrá el diseño nuevo. ¿Seguir?")) return;
     setError(null);
     start(async () => {
       const templateId = selectedTemplateId === AI_TEMPLATE_ID ? undefined : selectedTemplateId;
@@ -60,10 +63,52 @@ export function StepConcept({
     });
   };
 
-  const disabled = pending || concept.trim().length === 0;
+  // Una plantilla con HTML propio se copia tal cual, sin IA ni concepto.
+  const elegida = templates.find((t) => t.id === selectedTemplateId);
+  const bloquesElegida = elegida ? blocksSchema.safeParse(elegida.blocks) : null;
+  const plantillaHtml = bloquesElegida?.success === true && getHtmlPropio(bloquesElegida.data) !== null;
+
+  const usarHtmlPropio = () => {
+    if (getHtmlPropio(blocks) === null) setBlocks(setHtmlPropio(blocks, ""));
+    goTo(2);
+  };
+
+  const disabled = pending || (!plantillaHtml && concept.trim().length === 0);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 640 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          padding: "12px 14px",
+          border: "1px solid #bfdbfe",
+          background: "#eff6ff",
+          borderRadius: 10,
+        }}
+      >
+        <span style={{ fontSize: 14, color: "#334155" }}>¿Ya tienes el correo diseñado en HTML?</span>
+        <button
+          type="button"
+          onClick={usarHtmlPropio}
+          style={{
+            border: "1px solid #187bef",
+            background: "#fff",
+            color: "#187bef",
+            borderRadius: 8,
+            padding: "8px 14px",
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+        >
+          Usar mi HTML
+        </button>
+      </div>
+
       <div>
         <label style={labelStyle}>Plantilla de partida</label>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -158,7 +203,7 @@ export function StepConcept({
             opacity: disabled ? 0.6 : 1,
           }}
         >
-          {pending ? "Generando…" : "Generar propuesta"}
+          {plantillaHtml ? (pending ? "Cargando…" : "Usar esta plantilla") : pending ? "Generando…" : "Generar propuesta"}
         </button>
       </div>
     </div>

@@ -15,7 +15,7 @@ import { generateCampaignBlocks, editCampaignBlocks } from "@/lib/campaign-ai";
 import { sendCampaign, sendCampaignTest, validateCampaign } from "@/lib/campaign-send";
 import { AI_FAILURE_MESSAGE, parseLeadIds, SCHEDULE_ERROR_MESSAGE, sendErrorMessage } from "@/lib/campaign-mensajes";
 import { checkScheduleTime } from "@/lib/campaign-schedule";
-import { blocksSchema, sanitizeBlocks, type Block } from "@/lib/campaign-blocks";
+import { blocksSchema, getHtmlPropio, sanitizeBlocks, type Block } from "@/lib/campaign-blocks";
 import { uploadCampaignImage } from "@/lib/campaign-images";
 import { sanitizeSenderName } from "@/lib/email-from";
 import { sanitizePreheader } from "@/lib/email-preheader";
@@ -34,7 +34,7 @@ export async function generateAction(
   templateId?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   const trimmedConcept = concept.trim();
-  if (!campaignId || !trimmedConcept) {
+  if (!campaignId || (!trimmedConcept && !templateId)) {
     return { ok: false, error: "Falta el concepto de la campaña." };
   }
 
@@ -50,6 +50,14 @@ export async function generateAction(
       if (parsedTemplate.success) templateBlocks = parsedTemplate.data;
     }
   }
+
+  // Una plantilla con HTML propio se usa tal cual: la IA solo sabe de bloques.
+  if (templateBlocks && getHtmlPropio(templateBlocks) !== null) {
+    await updateCampaign(campaignId, { blocks: sanitizeBlocks(templateBlocks), ...(trimmedConcept ? { concept: trimmedConcept } : {}) });
+    revalidatePath("/panel/antiguo/campanas");
+    return { ok: true };
+  }
+  if (!trimmedConcept) return { ok: false, error: "Falta el concepto de la campaña." };
 
   const res = await generateCampaignBlocks({
     concept: trimmedConcept,
@@ -77,6 +85,10 @@ export async function editAction(
   const parsed = blocksSchema.safeParse(campaign.blocks);
   if (!parsed.success || parsed.data.length === 0) {
     return { ok: false, error: "La campaña no tiene bloques válidos." };
+  }
+
+  if (getHtmlPropio(parsed.data) !== null) {
+    return { ok: false, error: "La IA no puede editar un diseño con HTML propio. Cambia el código directamente." };
   }
 
   const res = await editCampaignBlocks(parsed.data, trimmedInstruction);

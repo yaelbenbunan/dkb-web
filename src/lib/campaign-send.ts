@@ -11,7 +11,8 @@ import {
 import { listEmailableLeads, type LeadRow } from "./imagina-leads";
 import { renderCampaignEmail } from "./campaign-render";
 import { mintUnsubscribeToken } from "./unsubscribe-token";
-import { blocksSchema, DEFAULT_STYLE, type Block } from "./campaign-blocks";
+import { blocksSchema, DEFAULT_STYLE, getHtmlPropio, type Block } from "./campaign-blocks";
+import { htmlCampanaVacio } from "./campaign-html";
 import { formatFromHeader, DEFAULT_SENDER_NAME } from "./email-from";
 import { sanitizePreheader } from "./email-preheader";
 import { MODULO_CAMPANAS, remitentesDeMarca, tieneModulo } from "./ventas/campanas";
@@ -69,6 +70,8 @@ export function validateCampaign(
   if (!parsed.success || parsed.data.length === 0) {
     return { ok: false, error: "invalid_blocks" };
   }
+  const propio = getHtmlPropio(parsed.data);
+  if (propio !== null && htmlCampanaVacio(propio)) return { ok: false, error: "invalid_blocks" };
   // La dirección está en lista blanca, pero el nombre lo escribe una persona:
   // se limpia aquí (y no solo al guardarlo) para que ninguna fila antigua ni
   // ninguna escritura directa en la base pueda colar una cabecera partida.
